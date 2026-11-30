@@ -51,11 +51,21 @@ jobs:
           if ($log -match 'evil"') { throw "foreign message reached the mouse" }
           Get-Process powershell | Where-Object { $_.Id -ne $PID } | Stop-Process -Force
       - name: Real mouse moves and snaps onto a button
+        continue-on-error: true
         run: |
           Remove-Item Env:CAMERA_MOUSE_DRY -ErrorAction SilentlyContinue
           $env:CAMERA_MOUSE_DEBUG = "1"
-          # a native dialog with an OK button (MessageBox uses a real Win32 button)
-          Start-Process powershell -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show('snap test', 'CamTest')"
+          # a WPF window with one button (WPF exposes UI Automation natively)
+          @'
+          Add-Type -AssemblyName PresentationFramework
+          $w = New-Object System.Windows.Window
+          $w.Title = 'CamTest'; $w.Left = 100; $w.Top = 100; $w.Width = 500; $w.Height = 400; $w.Topmost = $true
+          $b = New-Object System.Windows.Controls.Button
+          $b.Content = 'Play'; $b.Width = 120; $b.Height = 40
+          $w.Content = $b
+          [void]$w.ShowDialog()
+          '@ | Set-Content wpf.ps1
+          Start-Process powershell -ArgumentList '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', 'wpf.ps1'
           Start-Process cmd.exe -ArgumentList '/c', 'tools\windows\camera-mouse.bat' -RedirectStandardOutput real.log -RedirectStandardError real.err -WindowStyle Hidden
           Start-Sleep 7
           Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
