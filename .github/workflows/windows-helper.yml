@@ -37,7 +37,7 @@ jobs:
           });
           (async () => {
             console.log("allowed:", await send("https://ikoffman.github.io",
-              [{t:"abs",x:.5,y:.5},{t:"dbl"},{t:"click",b:"right"},{t:"scroll",n:.4},{t:"key",k:"right"}]));
+              [{t:"abs",x:.5,y:.5},{t:"dbl"},{t:"click",b:"right"},{t:"scroll",n:.4},{t:"key",k:"right"},{t:"key",k:"zoomin"},{t:"key",k:"playpause"},{t:"snap",on:true}]));
             const r = await send("https://evil.example", [{t:"click",b:"evil"}]);
             console.log("foreign:", r);
             if (!r.startsWith("refused")) process.exit(1);
@@ -47,22 +47,37 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Get-Content dry.log, dry.err -ErrorAction SilentlyContinue; throw "client failed" }
           Start-Sleep 2
           $log = Get-Content dry.log -Raw; $log
-          foreach ($want in @('"t":"abs"', '"t":"dbl"', '"t":"click"', '"t":"scroll"', '"t":"key"')) { if ($log -notmatch [regex]::Escape($want)) { throw "missing $want" } }
+          foreach ($want in @('"t":"abs"', '"t":"dbl"', '"t":"click"', '"t":"scroll"', '"k":"right"', '"k":"zoomin"', '"k":"playpause"')) { if ($log -notmatch [regex]::Escape($want)) { throw "missing $want" } }
           if ($log -match 'evil"') { throw "foreign message reached the mouse" }
           Get-Process powershell | Where-Object { $_.Id -ne $PID } | Stop-Process -Force
-      - name: Real mouse move (informational)
-        continue-on-error: true
+      - name: Real mouse moves and snaps onto a button
         run: |
           Remove-Item Env:CAMERA_MOUSE_DRY -ErrorAction SilentlyContinue
-          Start-Process cmd.exe -ArgumentList '/c', 'tools\windows\camera-mouse.bat' -RedirectStandardOutput real.log -WindowStyle Hidden
-          Start-Sleep 6
+          # a window with one button at a known place
           @'
+          Add-Type -AssemblyName System.Windows.Forms
+          $f = New-Object System.Windows.Forms.Form
+          $f.StartPosition = 'Manual'; $f.Location = New-Object System.Drawing.Point(100, 100); $f.Size = New-Object System.Drawing.Size(500, 400); $f.TopMost = $true
+          $b = New-Object System.Windows.Forms.Button
+          $b.Text = 'Play'; $b.Location = New-Object System.Drawing.Point(150, 120); $b.Size = New-Object System.Drawing.Size(120, 40)
+          $f.Controls.Add($b)
+          $f.Add_Shown({ $p = $b.PointToScreen((New-Object System.Drawing.Point(60, 20))); Set-Content -Path btn.txt -Value "$($p.X),$($p.Y)" })
+          [System.Windows.Forms.Application]::Run($f)
+          '@ | Set-Content form.ps1
+          Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'form.ps1'
+          Start-Process cmd.exe -ArgumentList '/c', 'tools\windows\camera-mouse.bat' -RedirectStandardOutput real.log -WindowStyle Hidden
+          Start-Sleep 7
+          $c = (Get-Content btn.txt).Split(','); $cx = [int]$c[0]; $cy = [int]$c[1]; "button centre: $cx,$cy"
+          Add-Type -AssemblyName System.Windows.Forms
+          $sw = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          # point 25px right of and 15px below the centre, then hold still
+          $x = ($cx + 25) / ($sw.Width - 1); $y = ($cy + 15) / ($sw.Height - 1)
+          @"
           const WebSocket = require("ws");
           const ws = new WebSocket("ws://localhost:8765/ws", { origin: "https://ikoffman.github.io" });
-          ws.on("open", () => { ws.send(JSON.stringify({t:"abs",x:.25,y:.25})); setTimeout(() => ws.close(), 800); });
-          '@ | Set-Content move.js
+          ws.on("open", () => { ws.send(JSON.stringify({t:"abs",x:$x,y:$y})); setTimeout(() => ws.close(), 1500); });
+          "@ | Set-Content move.js
           node move.js
-          Start-Sleep 1
-          Add-Type -AssemblyName System.Windows.Forms
-          "cursor now: " + [System.Windows.Forms.Cursor]::Position + "  screen: " + [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $pos = [System.Windows.Forms.Cursor]::Position; "cursor now: $($pos.X),$($pos.Y)"
           Get-Content real.log
+          if ([math]::Abs($pos.X - $cx) -gt 2 -or [math]::Abs($pos.Y - $cy) -gt 2) { throw "cursor did not snap to the button centre" }

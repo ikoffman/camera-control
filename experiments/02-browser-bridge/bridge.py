@@ -130,14 +130,27 @@ class Mouse:
                     g.scroll(whole)
                     self.scroll_acc -= whole
         elif t == "zoom":
-            mod = "command" if self.mac else "ctrl"
-            g.keyDown(mod)
-            g.scroll((1 if float(m["n"]) > 0 else -1) * (120 if self.win else 1))
-            g.keyUp(mod)
+            self.key("zoomin" if float(m["n"]) > 0 else "zoomout")
         elif t == "key":
-            k = str(m.get("k", ""))
-            if k in {"left", "right", "up", "down", "space", "enter", "esc", "tab", "pageup", "pagedown"}:
-                g.press(k)
+            self.key(str(m.get("k", "")))
+
+    def key(self, k):
+        g = self.g
+        mod = "command" if self.mac else "ctrl"
+        media = {"playpause": "playpause", "next": "nexttrack", "prev": "prevtrack",
+                 "volup": "volumeup", "voldown": "volumedown", "mute": "volumemute"}
+        if k in {"left", "right", "up", "down", "space", "enter", "esc", "tab", "pageup", "pagedown"}:
+            g.press(k)
+        elif k in media:
+            g.press(media[k])
+        elif k == "shifttab":
+            g.hotkey("shift", "tab")
+        elif k == "zoomin":
+            g.hotkey(mod, "+")
+        elif k == "zoomout":
+            g.hotkey(mod, "-")
+        elif k == "back":
+            g.hotkey("command", "[") if self.mac else g.hotkey("alt", "left")
 
 
 def main():

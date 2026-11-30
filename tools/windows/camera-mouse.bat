@@ -37,7 +37,20 @@ namespace CamMouse {
 $W = [CamMouse.Native]::GetSystemMetrics(0)
 $H = [CamMouse.Native]::GetSystemMetrics(1)
 
-$VK = @{ left=0x25; up=0x26; right=0x27; down=0x28; space=0x20; enter=0x0D; esc=0x1B; tab=0x09; pageup=0x21; pagedown=0x22 }
+$VK = @{ left=0x25; up=0x26; right=0x27; down=0x28; space=0x20; enter=0x0D; esc=0x1B; tab=0x09; pageup=0x21; pagedown=0x22;
+         playpause=0xB3; next=0xB0; prev=0xB1; volup=0xAF; voldown=0xAE; mute=0xAD; back=0xA6 }
+# keys pressed together with a modifier: name = modifier, key
+$Combo = @{ shifttab=@(0x10, 0x09); zoomin=@(0x11, 0xBB); zoomout=@(0x11, 0xBD) }
+
+# Snap to buttons: when the cursor rests, find the clickable control under it (UI Automation)
+# and centre the cursor on it. Small controls only, so big areas like a page or list don't pull.
+$script:snapOn = $true
+$script:lastMove = 0
+$script:snapChecked = $true
+$script:snapRaw = $null
+$Clickable = @('Button','Hyperlink','MenuItem','TabItem','ListItem','CheckBox','RadioButton','ComboBox','TreeItem','SplitButton')
+$Uia = $false
+try { Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase; $Uia = $true } catch { }
 $script:scrollAcc = 0.0
 $script:isDown = $false
 
@@ -45,18 +58,55 @@ function Btn([uint32]$flag) { [CamMouse.Native]::mouse_event($flag, 0, 0, 0, [UI
 function Wheel([int]$delta) { [CamMouse.Native]::mouse_event(0x0800, 0, 0, $delta, [UIntPtr]::Zero) }
 function Key([byte]$vk, [bool]$up) { [CamMouse.Native]::keybd_event($vk, 0, $(if ($up) { 2 } else { 0 }), [UIntPtr]::Zero) }
 
+function Press-Combo([string]$k) {
+  $c = $Combo[$k]; Key ([byte]$c[0]) $false; Key ([byte]$c[1]) $false; Key ([byte]$c[1]) $true; Key ([byte]$c[0]) $true
+}
+function Moved { $script:lastMove = [Environment]::TickCount; $script:snapChecked = $false }
+
+function Try-Snap {
+  if (-not $Uia -or -not $script:snapOn -or $script:isDown -or $script:snapChecked) { return }
+  if ([Environment]::TickCount - $script:lastMove -lt 180) { return }
+  $script:snapChecked = $true
+  try {
+    $p = New-Object CamMouse.Native+POINT
+    [void][CamMouse.Native]::GetCursorPos([ref]$p)
+    $el = [System.Windows.Automation.AutomationElement]::FromPoint((New-Object System.Windows.Point($p.X, $p.Y)))
+    $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+    for ($i = 0; $el -and $i -lt 4; $i++) {
+      $type = $el.Current.ControlType.ProgrammaticName -replace '^ControlType\.', ''
+      $r = $el.Current.BoundingRectangle
+      if ($Clickable -contains $type -and $r.Width -gt 0 -and $r.Width -le 420 -and $r.Height -le 200) {
+        $cx = [int]($r.X + $r.Width / 2); $cy = [int]($r.Y + $r.Height / 2)
+        if ([math]::Abs($cx - $p.X) -le 140 -and [math]::Abs($cy - $p.Y) -le 90) {
+          $script:snapRaw = @($p.X, $p.Y)
+          [void][CamMouse.Native]::SetCursorPos($cx, $cy)
+          Write-Host "snapped to $type"
+        }
+        return
+      }
+      $el = $walker.GetParent($el)
+    }
+  } catch { }
+}
+
 function Do-Action($m) {
   if ($Dry) { Write-Host ("dry: " + ($m | ConvertTo-Json -Compress)); return }
   switch ([string]$m.t) {
     'abs' {
       $x = [math]::Min([math]::Max([double]$m.x, 0), 1) * ($W - 1)
       $y = [math]::Min([math]::Max([double]$m.y, 0), 1) * ($H - 1)
+      # after a snap, small hand drift doesn't pull the cursor off the button
+      if ($script:snapRaw -and [math]::Abs($x - $script:snapRaw[0]) -lt 30 -and [math]::Abs($y - $script:snapRaw[1]) -lt 30) { return }
+      $script:snapRaw = $null
       [void][CamMouse.Native]::SetCursorPos([int]$x, [int]$y)
+      Moved
     }
     'rel' {
       $p = New-Object CamMouse.Native+POINT
       [void][CamMouse.Native]::GetCursorPos([ref]$p)
       [void][CamMouse.Native]::SetCursorPos($p.X + [int]([double]$m.dx * $W), $p.Y + [int]([double]$m.dy * $H))
+      $script:snapRaw = $null
+      Moved
     }
     'down'  { Btn 0x02; $script:isDown = $true }
     'up'    { Btn 0x04; $script:isDown = $false }
@@ -67,8 +117,13 @@ function Do-Action($m) {
       $whole = [int][math]::Truncate($script:scrollAcc)
       if ($whole -ne 0) { Wheel $whole; $script:scrollAcc -= $whole }
     }
-    'zoom' { Key 0x11 $false; Wheel $(if ([double]$m.n -gt 0) { 120 } else { -120 }); Key 0x11 $true }
-    'key'  { $k = [string]$m.k; if ($VK.ContainsKey($k)) { Key ([byte]$VK[$k]) $false; Key ([byte]$VK[$k]) $true } }
+    'zoom' { Press-Combo $(if ([double]$m.n -gt 0) { 'zoomin' } else { 'zoomout' }) }
+    'key'  {
+      $k = [string]$m.k
+      if ($VK.ContainsKey($k)) { Key ([byte]$VK[$k]) $false; Key ([byte]$VK[$k]) $true }
+      elseif ($Combo.ContainsKey($k)) { Press-Combo $k }
+    }
+    'snap' { $script:snapOn = [bool]$m.on }
   }
 }
 
@@ -93,7 +148,9 @@ function Serve-Socket($ctx) {
   try {
     while ($ws.State -eq [System.Net.WebSockets.WebSocketState]::Open) {
       $seg = New-Object System.ArraySegment[byte] -ArgumentList (,$buf)
-      $r = Wait-Task ($ws.ReceiveAsync($seg, [Threading.CancellationToken]::None))
+      $task = $ws.ReceiveAsync($seg, [Threading.CancellationToken]::None)
+      while (-not $task.Wait(40)) { Try-Snap }
+      $r = $task.Result
       if ($r.MessageType -eq [System.Net.WebSockets.WebSocketMessageType]::Close) { break }
       $ms.Write($buf, 0, $r.Count)
       if (-not $r.EndOfMessage) { continue }
