@@ -24,7 +24,7 @@ h1{font:800 20px/1.2 var(--font);margin:0}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:14px}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--muted)}
 .dot.on{background:var(--accent)} .dot.bad{background:var(--warn)} .dot.wait{background:#d4a017}
-.stage{position:relative;width:100%;max-width:560px;margin:0 auto;aspect-ratio:3/4;background:#000;border-radius:14px;overflow:hidden}
+.stage{position:relative;width:100%;max-width:560px;margin:0 auto;aspect-ratio:3/4;background:#000;border-radius:14px;overflow:hidden;touch-action:none}
 .stage video{position:absolute;inset:0;width:100%;height:100%;opacity:0}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%}
 .stage .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;text-align:center;padding:24px;font-size:17px}
@@ -36,18 +36,22 @@ button.sel{background:var(--accent-2);border-color:var(--accent);font-weight:600
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .opts{max-width:560px;margin:0 auto;display:grid;gap:10px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.seg button{text-align:center;padding:10px 6px}
+.seg button{text-align:center;padding:9px 6px}
 .seg b{display:block}.seg span{font-size:12px;color:var(--muted)}
-.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.row{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center}
 label{display:inline-flex;gap:6px;align-items:center;font-size:15px}
 input[type=range]{flex:1;min-width:120px}
-.hint{font-size:14px;color:var(--muted)}
+.hint{font-size:14px;color:var(--muted);margin:0}
 .ask{max-width:560px;margin:20px auto;text-align:center}
 .ask input{font:600 26px ui-monospace,monospace;letter-spacing:3px;text-align:center;width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg);direction:ltr}
 details summary{cursor:pointer;font-weight:600}
 .legend{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px;margin:0}
 .legend dt{font-weight:600}.legend dd{margin:0;color:var(--muted)}
 .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:4px}
+.zones{display:flex;flex-wrap:wrap;gap:6px}
+.zones button{font-size:14px;padding:6px 10px}
+.box{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel)}
+ol.small{margin:4px 0;padding-inline-start:20px;font-size:14px}
 </style>
 </head>
 <body>
@@ -73,9 +77,47 @@ details summary{cursor:pointer;font-weight:600}
 
   <div class="opts">
     <div class="seg" id="modes">
-      <button data-mode="screen" class="sel"><b>הצבעה ישירה</b><span>המסגרת היא המסך</span></button>
-      <button data-mode="air"><b>עכבר אוויר</b><span>האצבע מזיזה כמו עכבר</span></button>
+      <button data-mode="screen"><b>הצבעה ישירה</b><span>המסגרת היא המסך</span></button>
+      <button data-mode="air"><b>עכבר עדין</b><span>לאט = מדויק, מהר = רחוק</span></button>
+      <button data-mode="remote"><b>שלט</b><span>טלוויזיה, ספוטיפיי, יוטיוב</span></button>
+      <button data-mode="table"><b>שולחן</b><span>נוגעים בכפתורים מצוירים</span></button>
     </div>
+
+    <div class="box" id="tableTools" hidden>
+      <b>מצב שולחן</b>
+      <ol class="small">
+        <li>מציירים על דף מלבן גדול (משטח עכבר) וכמה ריבועים (כפתורים).</li>
+        <li>מניחים את הטלפון מעל הדף כשהמצלמה האחורית מסתכלת למטה (למשל על כוס הפוכה או מעמד).</li>
+        <li>בוחרים כאן סוג אזור, ואז גוררים עם האצבע על התמונה בטלפון מלבן בדיוק מעל הציור.</li>
+        <li>בכפתור משאירים את האצבע חצי שנייה עד שהעיגול מתמלא. במשטח האצבע מזיזה את הסמן, ואגודל+מורה זה קליק.</li>
+      </ol>
+      <div class="zones" id="zoneBtns">
+        <button data-z="pad" class="sel">משטח עכבר</button>
+        <button data-z="left">קליק</button>
+        <button data-z="right">קליק ימני</button>
+        <button data-z="scroll">גלילה</button>
+        <button data-z="key:playpause">נגן/עצור</button>
+        <button data-z="key:volup">ווליום +</button>
+        <button data-z="key:voldown">ווליום −</button>
+        <button data-z="key:next">הבא</button>
+        <button data-z="key:prev">הקודם</button>
+        <button data-z="key:enter">אנטר</button>
+        <button data-z="key:space">רווח</button>
+        <button id="undoZone">בטל אחרון</button>
+        <button id="clearZones">נקה הכל</button>
+      </div>
+    </div>
+
+    <div class="box" id="remoteTools" hidden>
+      <label style="width:100%">החלקה ימינה/שמאלה =
+        <select id="swipeAct" style="flex:1">
+          <option value="arrows">חצים (יוטיוב: קדימה/אחורה)</option>
+          <option value="tab">מעבר בין כפתורים (Tab)</option>
+          <option value="media">שיר הבא / הקודם</option>
+          <option value="slides">דף הבא / הקודם</option>
+        </select></label>
+    </div>
+
     <div class="row">
       <select id="camSel" aria-label="בחירת מצלמה"><option value="user">מצלמה קדמית</option><option value="environment">מצלמה אחורית</option></select>
       <label><input type="checkbox" id="pause"> השהה</label>
@@ -84,18 +126,29 @@ details summary{cursor:pointer;font-weight:600}
     <details>
       <summary>עוד הגדרות</summary>
       <div class="row" style="margin-top:8px"><label style="flex:1">גודל המסגרת <input type="range" id="frame" min="0.4" max="0.9" step="0.05" value="0.6"></label></div>
-      <div class="row"><label style="flex:1">מהירות (עכבר אוויר) <input type="range" id="speed" min="0.5" max="4" step="0.1" value="2"> <span id="speedV">2</span></label></div>
+      <div class="row"><label style="flex:1">מהירות <input type="range" id="speed" min="0.5" max="4" step="0.1" value="2"> <span id="speedV">2</span></label></div>
+      <div class="row"><label><input type="checkbox" id="fine" checked> האטה בתנועה איטית</label></div>
       <div class="row"><label><input type="checkbox" id="mirror" checked> מראה</label><label><input type="checkbox" id="flipY"> הפוך למעלה/למטה</label></div>
     </details>
-    <dl class="legend">
-      <dt>☝️ אצבע מורה</dt><dd>מזיזה את הסמן</dd>
+
+    <dl class="legend" id="legPointer">
+      <dt>☝️ אצבע מורה</dt><dd>מזיזה את הסמן. לאט = עדין ומדויק</dd>
       <dt><span class="sw" style="background:#22c55e"></span>אגודל + מורה</dt><dd>קליק. מחזיקים = גרירה</dd>
       <dt><span class="sw" style="background:#3b82f6"></span>אגודל + אמה</dt><dd>דאבל קליק</dd>
       <dt><span class="sw" style="background:#f97316"></span>אגודל + קמיצה</dt><dd>קליק ימני</dd>
-      <dt><span class="sw" style="background:#a855f7"></span>אגודל + זרת</dt><dd>מחזיקים ומזיזים את היד למעלה/למטה = גלילה</dd>
-      <dt>🙌 שתי ידיים בצביטה</dt><dd>תופסים ומותחים (זום)</dd>
+      <dt><span class="sw" style="background:#a855f7"></span>אגודל + זרת</dt><dd>מחזיקים ומזיזים למעלה/למטה = גלילה</dd>
+      <dt>🙌 שתי ידיים בצביטה</dt><dd>מקרבים/מרחיקים = זום</dd>
       <dt>🖐️ כף פתוחה מהר הצידה</dt><dd>חץ ימינה או שמאלה</dd>
       <dt>✊ אגרוף</dt><dd>עצירה, הסמן לא זז</dd>
+    </dl>
+    <dl class="legend" id="legRemote" hidden>
+      <dt>🖐️ החלקה ימינה/שמאלה</dt><dd>לפי הבחירה למעלה</dd>
+      <dt>🖐️ החלקה למעלה/למטה</dt><dd>חץ למעלה / למטה</dd>
+      <dt><span class="sw" style="background:#22c55e"></span>אגודל + מורה</dt><dd>אישור (Enter)</dd>
+      <dt><span class="sw" style="background:#3b82f6"></span>אגודל + אמה</dt><dd>חזור</dd>
+      <dt><span class="sw" style="background:#f97316"></span>אגודל + קמיצה</dt><dd>נגן / עצור</dd>
+      <dt><span class="sw" style="background:#a855f7"></span>אגודל + זרת</dt><dd>מחזיקים ומזיזים למעלה/למטה = ווליום</dd>
+      <dt>🙌 שתי ידיים בצביטה</dt><dd>מקרבים/מרחיקים = זום (Ctrl +/-)</dd>
     </dl>
   </div>
 </div>
@@ -106,6 +159,7 @@ const MP="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const $=s=>document.querySelector(s);
 const params=new URLSearchParams(location.search);
 const video=$("#video"),cv=$("#overlay"),ctx=cv.getContext("2d");
+const store={get(k,d){try{return localStorage.getItem(k)??d}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 let landmarker=null,running=false,mode="screen";
 let pcW=16,pcH=9; // PC screen shape, sent by the PC page
 
@@ -130,7 +184,7 @@ function connectPc(){
   setPc("wait","מתחבר למחשב…");
   const c=peer.connect("ikcc-"+pcId,{reliable:true,serialization:"json"});
   conn=c;
-  c.on("open",()=>{if(conn===c)setPc("on","מחובר למחשב")});
+  c.on("open",()=>{if(conn===c){setPc("on","מחובר למחשב");send({t:"mode",m:mode})}});
   c.on("data",m=>{if(m&&m.t==="screen"&&m.w>0&&m.h>0){pcW=m.w;pcH=m.h}
     if(m&&m.t==="busy"){setPc("bad","טלפון אחר כבר מחובר למחשב");conn=null;try{c.close()}catch{}}});
   c.on("close",()=>{if(conn!==c)return;conn=null;setPc("bad","החיבור נותק, מתחבר שוב…");retry=setTimeout(connectPc,2000)});
@@ -149,7 +203,8 @@ class OneEuro{constructor(minCut,beta,dCut=1){this.minCut=minCut;this.beta=beta;
   reset(){this.x=null;this.dx=0}}
 const STEADY=[null,{c:2.0,b:.08,dz:.0015},{c:1.1,b:.06,dz:.0025},{c:.6,b:.05,dz:.004},{c:.35,b:.04,dz:.006},{c:.2,b:.03,dz:.009}];
 const fx=new OneEuro(.6,.05),fy=new OneEuro(.6,.05);
-function applySteady(){const s=STEADY[+$("#steady").value];fx.minCut=fy.minCut=s.c;fx.beta=fy.beta=s.b;$("#steadyV").textContent=$("#steady").value}
+const steady=()=>STEADY[+$("#steady").value];
+function applySteady(){const s=steady();fx.minCut=fy.minCut=s.c;fx.beta=fy.beta=s.b;$("#steadyV").textContent=$("#steady").value}
 $("#steady").oninput=applySteady;applySteady();
 
 // ---------- actions (sent to the PC) ----------
@@ -157,20 +212,22 @@ const speedEl=$("#speed");speedEl.oninput=()=>$("#speedV").textContent=speedEl.v
 let isDown=false,flashTxt="",flashT=0;
 function flash(t){flashTxt=t;flashT=performance.now();navigator.vibrate?.(25)}
 const r4=v=>Math.round(v*1e4)/1e4;
+const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
 let lastAbs=null;
 function pointAbs(nx,ny){nx=Math.min(1,Math.max(0,nx));ny=Math.min(1,Math.max(0,ny));
   // dead zone: tiny tremors don't move the cursor at all
-  const dz=STEADY[+$("#steady").value].dz;
+  const dz=steady().dz;
   if(lastAbs&&Math.abs(nx-lastAbs.x)<dz&&Math.abs(ny-lastAbs.y)<dz*pcW/pcH)return;
   lastAbs={x:nx,y:ny};send({t:"abs",x:r4(nx),y:r4(ny)})}
-function pointRel(dx,dy){const g=+speedEl.value;send({t:"rel",dx:r4(dx*g),dy:r4(dy*g)})}
+function pointRel(dx,dy){send({t:"rel",dx:r4(dx),dy:r4(dy)})}
 function down(){isDown=true;send({t:"down"})}
 function up(){isDown=false;send({t:"up"})}
 function click(b="left"){send({t:"click",b});flash(b==="left"?"קליק":"קליק ימני")}
 function dbl(){send({t:"dbl"});flash("דאבל קליק")}
 function scroll(n){send({t:"scroll",n:r4(n)})}
-function key(k){send({t:"key",k});flash(k==="right"?"חץ ימינה":k==="left"?"חץ שמאלה":"מקש "+k)}
-function zoom(d){send({t:"zoom",n:d})}
+const KEYNAME={left:"⬅ שמאלה",right:"ימינה ➡",up:"⬆ למעלה",down:"⬇ למטה",enter:"אישור",back:"חזור",esc:"יציאה",space:"רווח",tab:"הבא (Tab)",shifttab:"הקודם (Tab)",
+  playpause:"⏯ נגן/עצור",next:"⏭ הבא",prev:"⏮ הקודם",volup:"🔊 ווליום +",voldown:"🔉 ווליום −",mute:"🔇",pagedown:"דף הבא",pageup:"דף קודם",zoomin:"🔍 זום +",zoomout:"🔍 זום −"};
+function key(k){send({t:"key",k});flash(KEYNAME[k]||k)}
 
 // ---------- camera ----------
 async function keepAwake(){try{await navigator.wakeLock?.request("screen")}catch{}}
@@ -200,8 +257,17 @@ async function start(){
 }
 $("#startBtn").onclick=start;
 $("#camSel").onchange=()=>{$("#mirror").checked=$("#camSel").value==="user";if(video.srcObject)start()};
-document.querySelectorAll("#modes button").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;S.prev=null;lastAbs=null;
-  document.querySelectorAll("#modes button").forEach(x=>x.classList.toggle("sel",x===b))});
+
+function setMode(m){
+  const was=mode;mode=m;store.set("cc-mode",m);reset();lastAbs=null;
+  document.querySelectorAll("#modes button").forEach(x=>x.classList.toggle("sel",x.dataset.mode===m));
+  $("#tableTools").hidden=m!=="table";$("#remoteTools").hidden=m!=="remote";
+  $("#legPointer").hidden=m==="remote"||m==="table";$("#legRemote").hidden=m!=="remote";
+  if(m==="table"&&was!=="table"&&$("#camSel").value!=="environment"){$("#camSel").value="environment";$("#mirror").checked=false;if(video.srcObject)start()}
+  send({t:"mode",m});
+}
+document.querySelectorAll("#modes button").forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+$("#swipeAct").value=store.get("cc-swipe","arrows");$("#swipeAct").onchange=()=>store.set("cc-swipe",$("#swipeAct").value);
 
 // ---------- geometry ----------
 const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -223,84 +289,164 @@ function touching(L){const sc=D(L[0],L[9]);const d={};for(const f in TIPS)d[f]=D
   const order=Object.keys(d).sort((a,b)=>d[a]-d[b]);return{d,best:order[0],gap:d[order[1]]-d[order[0]]}}
 
 // ---------- gesture state machine ----------
-const S={contact:null,cand:null,candN:0,contactT:0,dragging:false,scrollY:null,swipe:[],swipeCool:0,two:null,frozenUntil:0,prev:null,ptrHand:null};
+const S={contact:null,cand:null,candN:0,contactT:0,dragging:false,holdY:null,swipe:[],swipeCool:0,two:null,frozenUntil:0,prev:null,ptrHand:null,
+  fine:{x:0,y:0},lastP:null,lastPT:0,dwell:{},padPrev:null};
 function release(){
   if(S.contact==="index"&&S.dragging){up();S.dragging=false}
-  S.contact=null;S.cand=null;S.candN=0;S.scrollY=null}
-function reset(){release();if(S.two){send({t:"two",end:1});S.two=null}S.prev=null;fx.reset();fy.reset()}
+  S.contact=null;S.cand=null;S.candN=0;S.holdY=null}
+function reset(){release();if(S.two){send({t:"two",end:1});S.two=null}S.prev=null;S.lastP=null;S.fine={x:0,y:0};S.padPrev=null;S.dwell={};fx.reset();fy.reset()}
 // keep following the same hand when two are visible (the model's order can swap)
 function pickHand(hands){if(hands.length===1)return hands[0];
   if(!S.ptrHand)return hands[0];return hands.reduce((a,b)=>D(a[0],S.ptrHand)<=D(b[0],S.ptrHand)?a:b)}
+
+// open-palm swipes; vertical ones only count in remote mode
+function swipe(L,f,tc,t){
+  if(!(f.index&&f.middle&&f.ring&&f.pinky&&tc.d.index>.55)){S.swipe=[];return null}
+  const c=norm(L[9]);S.swipe.push({x:c.x,y:c.y,t});S.swipe=S.swipe.filter(s=>t-s.t<320);
+  if(S.swipe.length<4||t<S.swipeCool)return null;
+  const dx=c.x-S.swipe[0].x,dy=c.y-S.swipe[0].y;
+  let dir=null;
+  if(Math.abs(dx)>.15&&Math.abs(dx)>1.6*Math.abs(dy))dir=dx>0?"right":"left";
+  else if(mode==="remote"&&Math.abs(dy)>.15&&Math.abs(dy)>1.6*Math.abs(dx))dir=dy>0?"down":"up";
+  if(dir){S.swipeCool=t+750;S.swipe=[]}
+  return dir;
+}
+const SWIPE_MAP={arrows:{left:"left",right:"right"},tab:{left:"shifttab",right:"tab"},media:{left:"prev",right:"next"},slides:{left:"pageup",right:"pagedown"}};
+
 function handle(hands,t){
   if($("#pause").checked){reset();return "⏸ מושהה"}
-  if(!hands.length){reset();return "לא רואה יד"}
+  if(!hands.length){reset();return mode==="table"?"לא רואה יד מעל הדף":"לא רואה יד"}
   const F=frame();
-  // two hands, both pinching (thumb+index): grab and stretch
-  if(hands.length===2){
+  // two hands, both pinching (thumb+index): grab and stretch / zoom
+  if(hands.length===2&&mode!=="table"){
     const pin=hands.map(L=>D(L[4],L[8])/D(L[0],L[9])<ON+.04);
     if(pin[0]&&pin[1]){
       const pts=hands.map(L=>{const a=norm(L[4]),b=norm(L[8]);return toScreen({x:(a.x+b.x)/2,y:(a.y+b.y)/2},F)});
       if(S.contact)release();
       const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
-      if(!S.two)S.two={d0:d,zd:d};
-      if(Math.abs(d-S.two.zd)>.08){zoom(d>S.two.zd?1:-1);S.two.zd=d}
-      send({t:"two",a:[r4(pts[0].x),r4(pts[0].y)],b:[r4(pts[1].x),r4(pts[1].y)]});
-      S.prev=null;return "🙌 תופס ומותח"}
+      if(!S.two)S.two={zd:d};
+      if(Math.abs(d-S.two.zd)>.1){key(d>S.two.zd?"zoomin":"zoomout");S.two.zd=d}
+      if(mode!=="remote")send({t:"two",a:[r4(pts[0].x),r4(pts[0].y)],b:[r4(pts[1].x),r4(pts[1].y)]});
+      S.prev=null;S.lastP=null;return "🙌 זום / מתיחה"}
     if(S.two&&!(pin[0]||pin[1])){send({t:"two",end:1});S.two=null}
-    else if(S.two)return "🙌 תופס ומותח";
+    else if(S.two)return "🙌 זום / מתיחה";
   }
   const L=pickHand(hands);S.ptrHand=L[0];
+  if(mode==="table")return tableMode(L,t);
   const f=extended(L),tc=touching(L);
-  const tip=norm(L[8]);
   // fist = freeze
-  if(!f.index&&!f.middle&&!f.ring&&!f.pinky&&tc.d.index>OFF){release();S.prev=null;fx.reset();fy.reset();return "✊ עצירה"}
-  // open palm swipe
-  if(f.index&&f.middle&&f.ring&&f.pinky&&tc.d.index>.6){
-    const c=norm(L[9]);S.swipe.push({x:c.x,t});S.swipe=S.swipe.filter(s=>t-s.t<250);
-    if(S.swipe.length>3&&t>S.swipeCool){const dx=c.x-S.swipe[0].x;if(Math.abs(dx)>.18){key(dx>0?"right":"left");S.swipeCool=t+900;S.swipe=[]}}
-  }else S.swipe=[];
+  if(!f.index&&!f.middle&&!f.ring&&!f.pinky&&tc.d.index>OFF){release();S.prev=null;S.lastP=null;fx.reset();fy.reset();return "✊ עצירה"}
+  const sw=swipe(L,f,tc,t);
+  if(sw){key(mode==="remote"&&(sw==="left"||sw==="right")?SWIPE_MAP[$("#swipeAct").value][sw]:sw);return "🖐️ החלקה"}
 
   // finger contacts, debounced over 2 frames; a clear winner is needed so neighbours don't misfire
   if(S.contact){
     if(tc.d[S.contact]>OFF){ // released
       const c=S.contact,held=t-S.contactT;release();
-      if(c==="index"&&held<450)click("left");
+      if(mode!=="remote"&&c==="index"&&held<450)click("left");
       S.frozenUntil=t+120;
     }
   }else{
     const cand=(tc.d[tc.best]<ON&&tc.gap>.07)?tc.best:null;
     if(cand&&cand===S.cand)S.candN++;else{S.cand=cand;S.candN=cand?1:0}
     if(cand&&S.candN>=2){S.contact=cand;S.contactT=t;S.frozenUntil=t+150;
-      if(cand==="middle")dbl();else if(cand==="ring")click("right");else if(cand==="pinky"){S.scrollY=norm(L[0]).y;flash("גלילה")}}
+      if(cand==="pinky"){S.holdY=norm(L[0]).y;if(mode!=="remote")flash("גלילה")}
+      else if(mode==="remote")key({index:"enter",middle:"back",ring:"playpause"}[cand]);
+      else if(cand==="middle")dbl();else if(cand==="ring")click("right")}
   }
-  if(S.contact==="index"&&!S.dragging&&t-S.contactT>450){S.dragging=true;down()}
-  if(S.contact==="pinky"){const y=norm(L[0]).y,dy=y-S.scrollY;if(Math.abs(dy)>.01){scroll(-dy*25);S.scrollY=y}S.prev=null;return "גלילה: הזיזו את היד למעלה או למטה"}
+  if(S.contact==="pinky"){const y=norm(L[0]).y,dy=y-S.holdY;
+    if(mode==="remote"){if(Math.abs(dy)>.04){key(dy<0?"volup":"voldown");S.holdY=y}return "🔊 ווליום: למעלה/למטה"}
+    if(Math.abs(dy)>.01){scroll(-dy*25);S.holdY=y}S.prev=null;return "גלילה: הזיזו את היד למעלה או למטה"}
+  if(mode==="remote")return S.contact?({index:"אישור",middle:"חזור",ring:"נגן/עצור"}[S.contact]):"🖐️ שלט: החליקו או צבטו";
 
+  if(S.contact==="index"&&!S.dragging&&t-S.contactT>450){S.dragging=true;down()}
   const p=ptrOf(L);const px=fx.f(p.x,t),py=fy.f(p.y,t);
   const label=S.dragging?"🤏 גרירה":S.contact==="index"?"🤏 קליק":S.contact==="middle"?"דאבל קליק":S.contact==="ring"?"קליק ימני":"☝️ מצביע";
-  if(t<S.frozenUntil&&!S.dragging)return label;
-  if(mode==="screen"){const s=toScreen({x:px,y:py},F);pointAbs(s.x,s.y)}
-  else{if(S.prev){const dx=px-S.prev.x,dy=py-S.prev.y;if(Math.hypot(dx,dy)>STEADY[+$("#steady").value].dz*.6)pointRel(dx,dy)}S.prev={x:px,y:py}}
+  if(t<S.frozenUntil&&!S.dragging){S.lastP=null;return label}
+  const dt=S.lastP?Math.max(1,t-S.lastPT)/1000:0;
+  if(mode==="screen"){
+    let s=toScreen({x:px,y:py},F);
+    // precision: when the hand moves slowly the cursor follows only a third of the motion;
+    // a quick move snaps it back to exactly where you point.
+    if($("#fine").checked&&S.lastP){
+      const dx=s.x-S.lastP.x,dy=s.y-S.lastP.y,v=Math.hypot(dx,dy)/dt;
+      // only after the hand has been slow for a moment, so the tail of a quick move isn't slowed down
+      if(v>.25)S.slowSince=t;const settled=smooth(150,400,t-(S.slowSince||0));
+      const slow=(1-smooth(.15,.7,v))*settled;
+      S.fine.x-=dx*.65*slow;S.fine.y-=dy*.65*slow;
+      const decay=Math.pow(.25,dt*smooth(.3,1.2,v)*4);S.fine.x*=decay;S.fine.y*=decay;
+      const m=Math.hypot(S.fine.x,S.fine.y);if(m>.08){S.fine.x*=.08/m;S.fine.y*=.08/m}
+    }
+    S.lastP=s;S.lastPT=t;
+    pointAbs(s.x+S.fine.x,s.y+S.fine.y);
+  }else{
+    // air mouse with acceleration: slow hand = fine steps, fast hand = big jumps
+    if(S.prev){const dx=px-S.prev.x,dy=py-S.prev.y,dd=Math.hypot(dx,dy),v=dd/Math.max(dt,.016);
+      if(dd>steady().dz*.5){const g=+speedEl.value*($("#fine").checked?(.3+1.5*smooth(.05,.8,v)):1);pointRel(dx*g,dy*g)}}
+    S.prev={x:px,y:py};S.lastP={x:px,y:py};S.lastPT=t;
+  }
   return label;
 }
+
+// ---------- table mode: zones drawn on paper, marked on the phone screen ----------
+let zones=[];try{zones=JSON.parse(store.get("cc-zones","[]"))}catch{zones=[]}
+let zoneType="pad";
+const ZLABEL={pad:"משטח",left:"קליק",right:"ימני",scroll:"גלילה","key:playpause":"נגן/עצור","key:volup":"ווליום +","key:voldown":"ווליום −","key:next":"הבא","key:prev":"הקודם","key:enter":"אנטר","key:space":"רווח"};
+function saveZones(){store.set("cc-zones",JSON.stringify(zones.map(({_p,...z})=>z)))}
+function tableMode(L,t){
+  const tip=norm(L[8]);
+  const z=zones.find(z=>tip.x>=z.x&&tip.x<=z.x+z.w&&tip.y>=z.y&&tip.y<=z.y+z.h);
+  for(const id in S.dwell)if(!z||+id!==z.id)delete S.dwell[id];
+  if(!z){S.padPrev=null;if(S.dragging){up();S.dragging=false}return zones.length?"מחוץ לאזורים":"סמנו אזורים: גוררים על התמונה"}
+  if(z.type==="pad"){
+    const tc=touching(L);
+    if(S.contact){if(tc.d.index>OFF){const held=t-S.contactT;release();if(held<450)click("left")}}
+    else if(tc.d.index<ON&&tc.best==="index"){S.contact="index";S.contactT=t}
+    if(S.contact==="index"&&!S.dragging&&t-S.contactT>450){S.dragging=true;down()}
+    const p=ptrOf(L);const lx=(fx.f(p.x,t)-z.x)/z.w,ly=(fy.f(p.y,t)-z.y)/z.h;
+    if(S.padPrev){const dx=lx-S.padPrev.x,dy=ly-S.padPrev.y;if(Math.hypot(dx,dy)>.004){const g=+speedEl.value*.5;pointRel(dx*g,dy*g)}}
+    S.padPrev={x:lx,y:ly};return S.dragging?"משטח: גרירה":"משטח עכבר"}
+  S.padPrev=null;
+  if(z.type==="scroll"){const v=(.5-(tip.y-z.y)/z.h)*2;if(Math.abs(v)>.2)scroll(v*.5);return "פס גלילה"}
+  const d=S.dwell[z.id]||(S.dwell[z.id]={t0:t,fired:false});
+  if(!d.fired&&t-d.t0>550){d.fired=true;
+    if(z.type==="left")click("left");else if(z.type==="right")click("right");else if(z.type.startsWith("key:"))key(z.type.slice(4))}
+  z._p=Math.min(1,(t-d.t0)/550);return "כפתור: "+(ZLABEL[z.type]||z.type)
+}
+// draw a zone by dragging on the camera image
+let drag=null;
+function stagePt(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}}
+cv.addEventListener("pointerdown",e=>{if(mode!=="table")return;drag={a:stagePt(e),b:stagePt(e)};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener("pointermove",e=>{if(drag)drag.b=stagePt(e)});
+cv.addEventListener("pointerup",()=>{if(!drag)return;const{a,b}=drag;drag=null;const w=Math.abs(a.x-b.x),h=Math.abs(a.y-b.y);
+  if(w>.04&&h>.04){zones.push({id:Date.now(),type:zoneType,x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w,h});saveZones();flash("נוסף: "+ZLABEL[zoneType])}});
+document.querySelectorAll("#zoneBtns [data-z]").forEach(b=>b.onclick=()=>{zoneType=b.dataset.z;document.querySelectorAll("#zoneBtns [data-z]").forEach(x=>x.classList.toggle("sel",x===b))});
+$("#clearZones").onclick=()=>{zones=[];saveZones()};
+$("#undoZone").onclick=()=>{zones.pop();saveZones()};
 
 // ---------- drawing ----------
 const BONES=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 const FCOL={index:"#22c55e",middle:"#3b82f6",ring:"#f97316",pinky:"#a855f7"};
 function draw(hands){
-  const W=cv.width=cv.clientWidth*devicePixelRatio,H=cv.height=cv.clientHeight*devicePixelRatio;
+  const W=cv.width=cv.clientWidth*devicePixelRatio,H=cv.height=cv.clientHeight*devicePixelRatio,k=devicePixelRatio;
   ctx.clearRect(0,0,W,H);
   ctx.save();if($("#mirror").checked){ctx.translate(W,0);ctx.scale(-1,1)}if($("#flipY").checked){ctx.translate(0,H);ctx.scale(1,-1)}
   if(video.readyState>=2)ctx.drawImage(video,0,0,W,H);ctx.restore();
   const P=p=>{const n=norm(p);return[n.x*W,n.y*H]};
-  if(mode==="screen"){const F=frame();ctx.strokeStyle="rgba(255,255,255,.85)";ctx.setLineDash([12,8]);ctx.lineWidth=3*devicePixelRatio;
+  if(mode==="screen"){const F=frame();ctx.strokeStyle="rgba(255,255,255,.85)";ctx.setLineDash([12,8]);ctx.lineWidth=3*k;
     ctx.strokeRect(F.x*W,F.y*H,F.w*W,F.h*H);ctx.setLineDash([]);
-    ctx.fillStyle="rgba(255,255,255,.85)";ctx.font=`600 ${13*devicePixelRatio}px Heebo,sans-serif`;ctx.fillText("מסך המחשב",F.x*W+6*devicePixelRatio,F.y*H-6*devicePixelRatio)}
-  for(const L of hands){ctx.strokeStyle="rgba(52,211,166,.95)";ctx.lineWidth=3*devicePixelRatio;
+    ctx.fillStyle="rgba(255,255,255,.85)";ctx.font=`600 ${13*k}px Heebo,sans-serif`;ctx.fillText("מסך המחשב",F.x*W+6*k,F.y*H-6*k)}
+  if(mode==="table"){ctx.lineWidth=3*k;ctx.font=`600 ${14*k}px Heebo,sans-serif`;
+    for(const z of zones){ctx.strokeStyle=z.type==="pad"?"#34d3a6":"#ffd166";ctx.fillStyle="rgba(0,0,0,.35)";
+      ctx.fillRect(z.x*W,z.y*H,z.w*W,z.h*H);ctx.strokeRect(z.x*W,z.y*H,z.w*W,z.h*H);
+      ctx.fillStyle="#fff";ctx.fillText(ZLABEL[z.type]||z.type,z.x*W+6*k,z.y*H+18*k);
+      if(z._p){ctx.beginPath();ctx.arc((z.x+z.w/2)*W,(z.y+z.h/2)*H,18*k,-Math.PI/2,-Math.PI/2+z._p*2*Math.PI);ctx.stroke();z._p=0}}
+    if(drag){ctx.setLineDash([8,6]);ctx.strokeStyle="#fff";ctx.strokeRect(drag.a.x*W,drag.a.y*H,(drag.b.x-drag.a.x)*W,(drag.b.y-drag.a.y)*H);ctx.setLineDash([])}}
+  for(const L of hands){ctx.strokeStyle="rgba(52,211,166,.95)";ctx.lineWidth=3*k;
     for(const[a,b]of BONES){const[x1,y1]=P(L[a]),[x2,y2]=P(L[b]);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
-    for(const f in TIPS){const[x,y]=P(L[TIPS[f]]);ctx.fillStyle=FCOL[f];ctx.beginPath();ctx.arc(x,y,6*devicePixelRatio,0,7);ctx.fill()}
-    const[x,y]=P(L[4]);ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(x,y,6*devicePixelRatio,0,7);ctx.fill()}
-  if(performance.now()-flashT<700){ctx.fillStyle="rgba(15,138,108,.92)";ctx.font=`800 ${26*devicePixelRatio}px Heebo,sans-serif`;ctx.textAlign="center";ctx.fillText(flashTxt,W/2,44*devicePixelRatio);ctx.textAlign="start"}
+    for(const f in TIPS){const[x,y]=P(L[TIPS[f]]);ctx.fillStyle=FCOL[f];ctx.beginPath();ctx.arc(x,y,6*k,0,7);ctx.fill()}
+    const[x,y]=P(L[4]);ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(x,y,6*k,0,7);ctx.fill()}
+  if(performance.now()-flashT<800){ctx.fillStyle="rgba(15,138,108,.92)";ctx.font=`800 ${26*k}px Heebo,sans-serif`;ctx.textAlign="center";ctx.fillText(flashTxt,W/2,44*k);ctx.textAlign="start"}
 }
 
 // ---------- hands for the PC overlay, in screen coordinates (about 25 times a second) ----------
@@ -309,12 +455,13 @@ function preview(hands,status,t){
   if(t-lastPrev<40)return;lastPrev=t;
   if(!hands.length&&!hadHand)return;hadHand=hands.length>0;
   const F=frame(),ph=hands.length?pickHand(hands):null;
-  const p=hands.map(L=>{const a=[];for(const q of L){const s=toScreen(norm(q),F);a.push(Math.round(s.x*1e3)/1e3,Math.round(s.y*1e3)/1e3)}return a});
+  const p=(mode==="table")?[]:hands.map(L=>{const a=[];for(const q of L){const s=toScreen(norm(q),F);a.push(Math.round(s.x*1e3)/1e3,Math.round(s.y*1e3)/1e3)}return a});
   const ptr=ph?toScreen(ptrOf(ph),F):null;
   send({t:"hand",p,s:status,m:mode,c:S.contact,i:ph?hands.indexOf(ph):-1,ptr:ptr&&[r4(ptr.x),r4(ptr.y)]});
 }
 
-window.__ph={handle,preview,setMode:m=>{mode=m;lastAbs=null},frame,get connected(){return !!(conn&&conn.open)},get pc(){return[pcW,pcH]}}; // for tests
+setMode(params.get("mode")||store.get("cc-mode","screen"));
+window.__ph={handle,preview,setMode,frame,get S(){return S},get zones(){return zones},set zones(z){zones=z},get connected(){return !!(conn&&conn.open)},get pc(){return[pcW,pcH]}}; // for tests
 let lastVT=-1;
 function loop(){
   const t=performance.now();

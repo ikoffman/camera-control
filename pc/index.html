@@ -72,6 +72,11 @@ ol.steps li{margin:6px 0}
 #photo{position:absolute;left:50%;top:50%;width:160px;height:110px;margin:-55px 0 0 -80px;border-radius:12px;display:flex;align-items:center;justify-content:center;font:800 18px var(--font);color:#fff;
   background:linear-gradient(135deg,#0f8a6c,#3b82f6 60%,#a855f7);box-shadow:0 6px 18px rgba(0,0,0,.18);transform-origin:center;user-select:none}
 #photo.grab{outline:3px solid var(--hot)}
+.player{display:flex;align-items:center;gap:12px;margin-top:12px;font-weight:600}
+.vol{flex:1;height:10px;border-radius:999px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+#volBar{height:100%;width:50%;background:var(--accent);transition:width .15s}
+.tile:focus{outline:4px solid var(--hot);outline-offset:2px}
+.snapped{box-shadow:0 0 0 3px var(--hot)!important}
 .slide{height:220px;border-radius:12px;display:flex;align-items:center;justify-content:center;font:800 48px/1 var(--font);color:#fff;background:var(--accent);transition:background .2s}
 .cmd{display:flex;gap:8px;align-items:stretch;margin:8px 0}
 .cmd code{flex:1;min-width:0;direction:ltr;text-align:left;font:13px/1.4 ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;word-break:break-all}
@@ -97,6 +102,7 @@ ol.small li{margin:4px 0}
     <span class="pill"><span class="dot" id="phoneDot"></span><span id="phoneTxt">מתכונן…</span></span>
     <span class="pill" title="כשהתוכנה הקטנה רצה במחשב הזה, הטלפון מזיז את העכבר האמיתי"><span class="dot" id="bridgeDot"></span><span id="bridgeTxt">כל המחשב: כבוי</span></span>
     <label class="pill"><input type="checkbox" id="showHands" checked> הצג ידיים</label>
+    <label class="pill" title="כשהסמן קרוב לכפתור, הוא נצמד אליו"><input type="checkbox" id="snap" checked> הצמדה לכפתורים</label>
     <button id="fsBtn">מסך מלא</button>
   </div>
 </div>
@@ -159,6 +165,12 @@ ol.small li{margin:4px 0}
     <p class="hint" style="margin-top:0">כף יד פתוחה, תנועה מהירה ימינה או שמאלה.</p>
     <div class="slide" id="slide">שקופית 1</div>
   </section>
+  <section class="card">
+    <h2>שלט (טלוויזיה, נגן)</h2>
+    <p class="hint" style="margin-top:0">בטלפון בוחרים "שלט". החלקה ימינה/שמאלה עוברת בין הכפתורים (כשבחרתם Tab), אגודל+מורה מאשר, אגודל+קמיצה נגן/עצור, אגודל+זרת והזזה = ווליום.</p>
+    <div class="play" id="remoteBtns"></div>
+    <div class="player"><span id="playState">⏸ עצור</span><div class="vol"><div id="volBar"></div></div><span id="track">שיר 1</span></div>
+  </section>
   <section class="card" id="whole">
     <h2>לשלוט בכל המחשב (Windows)</h2>
     <p class="hint" style="margin-top:0">דף אינטרנט לא יכול להזיז את העכבר האמיתי. תוכנה קטנה שרצה בחלון אחד עושה את זה, בלי להתקין כלום:</p>
@@ -207,8 +219,26 @@ let flashTimer;function flash(t){const f=$("#flash");f.textContent=t;f.classList
 function legend(key){document.querySelectorAll("#legend div").forEach(d=>d.classList.toggle("act",d.dataset.c===key))}
 
 // ---------- virtual cursor ----------
-const cur=$("#cursor");let vx=innerWidth/2,vy=innerHeight/2,isDown=false,lastPad=null,hoverEl=null,dragPhoto=null;
-function showCursor(){cur.style.display=bridgeOn()||!conn?"none":"block";cur.style.left=vx+"px";cur.style.top=vy+"px";cur.classList.toggle("down",isDown);
+// rx,ry = where the hand points; vx,vy = where the cursor is shown (pulled onto a nearby button when snapping)
+const cur=$("#cursor");let rx=innerWidth/2,ry=innerHeight/2,vx=rx,vy=ry,isDown=false,lastPad=null,hoverEl=null,dragPhoto=null,snapEl=null;
+const SNAP_SEL="button,a[href],summary,select,input,.tile,[data-snap]";
+function snapTo(x,y){
+  if(!$("#snap").checked||isDown)return null;
+  let best=null,bd=56;
+  for(const el of document.querySelectorAll(SNAP_SEL)){
+    const r=el.getBoundingClientRect();if(!r.width||r.width>360||r.height>160||r.bottom<0||r.top>innerHeight)continue;
+    const dx=Math.max(r.left-x,0,x-r.right),dy=Math.max(r.top-y,0,y-r.bottom),d=Math.hypot(dx,dy);
+    // inside counts as distance 0; prefer the element whose centre is closest
+    const c=Math.hypot(x-(r.left+r.width/2),y-(r.top+r.height/2))/1000;
+    if(d+c<bd){bd=d+c;best={el,x:r.left+r.width/2,y:r.top+r.height/2}}
+  }
+  return best;
+}
+function place(){const s=snapTo(rx,ry);
+  if(snapEl&&(!s||s.el!==snapEl))snapEl.classList.remove("snapped");
+  if(s){vx=s.x;vy=s.y;snapEl=s.el;snapEl.classList.add("snapped")}else{vx=rx;vy=ry;snapEl=null}
+  showCursor()}
+function showCursor(){cur.style.display=bridgeOn()||!conn||phoneMode==="remote"?"none":"block";cur.style.left=vx+"px";cur.style.top=vy+"px";cur.classList.toggle("down",isDown);
   const e=elAt();const tile=e&&e.closest&&e.closest(".tile");if(tile!==hoverEl){hoverEl&&hoverEl.classList.remove("hover");tile&&tile.classList.add("hover");hoverEl=tile}
   if(isDown){if(dragPhoto){PT.x=dragPhoto.x+vx-dragPhoto.vx;PT.y=dragPhoto.y+vy-dragPhoto.vy;applyPhoto()}else drawOnPad()}}
 function elAt(){return document.elementFromPoint(vx,vy)} // overlays have pointer-events:none
@@ -237,18 +267,37 @@ function onMsg(m){
   if(m.t==="hand"){lastHand=m;lastHandT=performance.now();if(m.s)$("#state").textContent=m.s;
     legend(two?"two":m.c?m.c:/✊/.test(m.s||"")?"fist":(m.p&&m.p.length)?"none":"");return}
   if(m.t==="two"){onTwo(m);return}
+  if(m.t==="mode"){phoneMode=m.m;showCursor();return}
   forward(m);
   switch(m.t){
-    case "abs":vx=clamp(+m.x,0,1)*innerWidth;vy=clamp(+m.y,0,1)*innerHeight;showCursor();break;
-    case "rel":vx=clamp(vx+ +m.dx*innerWidth,0,innerWidth);vy=clamp(vy+ +m.dy*innerHeight,0,innerHeight);showCursor();break;
+    case "abs":rx=clamp(+m.x,0,1)*innerWidth;ry=clamp(+m.y,0,1)*innerHeight;place();break;
+    case "rel":rx=clamp(rx+ +m.dx*innerWidth,0,innerWidth);ry=clamp(ry+ +m.dy*innerHeight,0,innerHeight);place();break;
     case "down":isDown=true;lastPad=null;dragPhoto=inside(photo,vx,vy)?{x:PT.x,y:PT.y,vx,vy}:null;if(dragPhoto)photo.classList.add("grab");showCursor();break;
     case "up":isDown=false;lastPad=null;if(dragPhoto)photo.classList.remove("grab");dragPhoto=null;showCursor();break;
     case "click":flash(m.b==="right"?"קליק ימני":"קליק");if(!bridgeOn()){const e=elAt();if(e){if(m.b==="right")e.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true,clientX:vx,clientY:vy}));else e.click()}}break;
     case "dbl":flash("דאבל קליק");if(!bridgeOn()){const e=elAt();e&&e.dispatchEvent(new MouseEvent("dblclick",{bubbles:true,clientX:vx,clientY:vy}))}break;
     case "scroll":if(!bridgeOn()){const e=elAt();const s=e&&e.closest&&e.closest(".scrollbox");(s||document.scrollingElement).scrollBy(0,-(+m.n)*40)}break;
-    case "key":flash({left:"⬅ חץ שמאלה",right:"חץ ימינה ➡"}[m.k]||"מקש "+m.k);legend("swipe");if(m.k==="right")slide(1);if(m.k==="left")slide(-1);break;
+    case "key":flash(KEYNAME[m.k]||"מקש "+m.k);if(/left|right|up|down|tab|page|next|prev/.test(m.k))legend("swipe");if(!bridgeOn())pageKey(m.k);break;
   }
 }
+
+// ---------- keys: when the helper is off, act them out inside this page ----------
+let phoneMode="screen",playing=false,vol=50,track=1;
+const KEYNAME={left:"⬅ שמאלה",right:"ימינה ➡",up:"⬆ למעלה",down:"⬇ למטה",enter:"אישור",back:"חזור",esc:"יציאה",space:"רווח",tab:"הבא (Tab)",shifttab:"הקודם (Tab)",
+  playpause:"⏯ נגן/עצור",next:"⏭ שיר הבא",prev:"⏮ שיר קודם",volup:"🔊 ווליום +",voldown:"🔉 ווליום −",mute:"🔇 השתק",pagedown:"דף הבא",pageup:"דף קודם",zoomin:"🔍 זום +",zoomout:"🔍 זום −"};
+["סרטון 1","סרטון 2","סרטון 3","סרטון 4","סרטון 5","סרטון 6"].forEach((t,i)=>{const b=document.createElement("button");b.className="tile";b.textContent=t;b.dataset.snap="";
+  b.onclick=()=>{track=i+1;playing=true;showPlayer();b.classList.add("hit","l");setTimeout(()=>b.classList.remove("hit","l"),400)};$("#remoteBtns").appendChild(b)});
+function showPlayer(){$("#playState").textContent=playing?"▶ מנגן":"⏸ עצור";$("#volBar").style.width=vol+"%";$("#track").textContent="סרטון "+track}
+function focusables(){return[...document.querySelectorAll("#remoteBtns .tile")]}
+function moveFocus(d){const f=focusables();let i=f.indexOf(document.activeElement);i=i<0?0:(i+d+f.length)%f.length;f[i].tabIndex=0;f[i].focus()}
+function pageKey(k){
+  if(k==="right"||k==="pagedown")slide(1);if(k==="left"||k==="pageup")slide(-1);
+  if(k==="tab"||k==="down")moveFocus(1);if(k==="shifttab"||k==="up")moveFocus(-1);
+  if(k==="enter"&&document.activeElement&&document.activeElement.classList.contains("tile"))document.activeElement.click();
+  if(k==="playpause"||k==="space")playing=!playing;if(k==="volup")vol=Math.min(100,vol+10);if(k==="voldown")vol=Math.max(0,vol-10);
+  if(k==="next")track++;if(k==="prev")track=Math.max(1,track-1);showPlayer();
+}
+showPlayer();
 
 // ---------- hands drawn over the whole page ----------
 const hc=$("#hands"),hx=hc.getContext("2d");
@@ -257,10 +306,10 @@ const TIPS={index:8,middle:12,ring:16,pinky:20},FCOL={index:"#22c55e",middle:"#3
 function render(){
   requestAnimationFrame(render);
   const W=hc.width,H=hc.height,k=devicePixelRatio;hx.clearRect(0,0,W,H);
-  if(!$("#showHands").checked||!lastHand||performance.now()-lastHandT>500)return;
+  if(!$("#showHands").checked||!lastHand||performance.now()-lastHandT>500||lastHand.m==="table")return;
   const hands=lastHand.p||[];
   // in air-mouse mode the hand is shifted so the pointing finger sits on the cursor
-  let ox=0,oy=0;if(lastHand.m==="air"&&lastHand.ptr&&!two){ox=vx-lastHand.ptr[0]*innerWidth;oy=vy-lastHand.ptr[1]*innerHeight}
+  let ox=0,oy=0;if(lastHand.m!=="screen"&&lastHand.m!=="remote"&&lastHand.ptr&&!two){ox=vx-lastHand.ptr[0]*innerWidth;oy=vy-lastHand.ptr[1]*innerHeight}
   hands.forEach((p,hi)=>{
     const P=i=>[(p[i*2]*innerWidth+ox)*k,(p[i*2+1]*innerHeight+oy)*k];
     hx.globalAlpha=.55;hx.strokeStyle="#0f8a6c";hx.lineWidth=7*k;hx.lineCap="round";
@@ -283,10 +332,12 @@ requestAnimationFrame(render);
 // ---------- optional: real mouse through the helper program on this computer ----------
 let ws=null;const bridgeOn=()=>!!(ws&&ws.readyState===1);
 function forward(m){if(bridgeOn())ws.send(JSON.stringify(m))}
+function sendSnap(){forward({t:"snap",on:$("#snap").checked})}
+$("#snap").onchange=()=>{sendSnap();place()};
 function tryBridge(){
   if(ws)return;
   try{ws=new WebSocket("ws://localhost:8765/ws")}catch{ws=null;return}
-  ws.onopen=()=>{setPill("#bridgeDot","#bridgeTxt","on","כל המחשב: פעיל");$("#whole").hidden=true;sendScreen();showCursor()};
+  ws.onopen=()=>{setPill("#bridgeDot","#bridgeTxt","on","כל המחשב: פעיל");$("#whole").hidden=true;sendScreen();sendSnap();showCursor()};
   ws.onclose=()=>{const was=$("#whole").hidden;ws=null;setPill("#bridgeDot","#bridgeTxt","","כל המחשב: כבוי");$("#whole").hidden=false;if(was)sendScreen();showCursor()};
   ws.onerror=()=>{};
 }
