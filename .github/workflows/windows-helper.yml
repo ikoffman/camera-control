@@ -1,0 +1,68 @@
+name: Windows helper test
+on:
+  pull_request:
+    paths: ['tools/windows/**', '.github/workflows/windows-helper.yml']
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the .bat keeps Windows line endings
+        run: |
+          $b = [IO.File]::ReadAllBytes("tools\windows\camera-mouse.bat")
+          $lf = ($b | Where-Object { $_ -eq 10 }).Count; $cr = ($b | Where-Object { $_ -eq 13 }).Count
+          "LF=$lf CR=$cr"; if ($lf -ne $cr) { throw "camera-mouse.bat must use CRLF" }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start helper (dry run) like a double-click, send gestures, check a foreign origin is refused
+        run: |
+          $env:CAMERA_MOUSE_DRY = "1"
+          Start-Process cmd.exe -ArgumentList '/c', 'tools\windows\camera-mouse.bat' -RedirectStandardOutput dry.log -RedirectStandardError dry.err -WindowStyle Hidden
+          Start-Sleep 6
+          Get-Content dry.log, dry.err -ErrorAction SilentlyContinue
+          npm install --no-save --silent ws@8.18.0
+          @'
+          const WebSocket = require("ws");
+          const send = (origin, msgs) => new Promise((ok, bad) => {
+            const ws = new WebSocket("ws://localhost:8765/ws", { origin });
+            ws.on("open", () => { msgs.forEach(m => ws.send(JSON.stringify(m))); setTimeout(() => { ws.close(); ok("open"); }, 800); });
+            ws.on("unexpected-response", (req, res) => ok("refused " + res.statusCode));
+            ws.on("error", e => bad(e));
+          });
+          (async () => {
+            console.log("allowed:", await send("https://ikoffman.github.io",
+              [{t:"abs",x:.5,y:.5},{t:"dbl"},{t:"click",b:"right"},{t:"scroll",n:.4},{t:"key",k:"right"}]));
+            const r = await send("https://evil.example", [{t:"click",b:"evil"}]);
+            console.log("foreign:", r);
+            if (!r.startsWith("refused")) process.exit(1);
+          })().catch(e => { console.error(e); process.exit(1); });
+          '@ | Set-Content client.js
+          node client.js
+          if ($LASTEXITCODE -ne 0) { Get-Content dry.log, dry.err -ErrorAction SilentlyContinue; throw "client failed" }
+          Start-Sleep 2
+          $log = Get-Content dry.log -Raw; $log
+          foreach ($want in @('"t":"abs"', '"t":"dbl"', '"t":"click"', '"t":"scroll"', '"t":"key"')) { if ($log -notmatch [regex]::Escape($want)) { throw "missing $want" } }
+          if ($log -match 'evil"') { throw "foreign message reached the mouse" }
+          Get-Process powershell | Where-Object { $_.Id -ne $PID } | Stop-Process -Force
+      - name: Real mouse move (informational)
+        continue-on-error: true
+        run: |
+          Remove-Item Env:CAMERA_MOUSE_DRY -ErrorAction SilentlyContinue
+          Start-Process cmd.exe -ArgumentList '/c', 'tools\windows\camera-mouse.bat' -RedirectStandardOutput real.log -WindowStyle Hidden
+          Start-Sleep 6
+          @'
+          const WebSocket = require("ws");
+          const ws = new WebSocket("ws://localhost:8765/ws", { origin: "https://ikoffman.github.io" });
+          ws.on("open", () => { ws.send(JSON.stringify({t:"abs",x:.25,y:.25})); setTimeout(() => ws.close(), 800); });
+          '@ | Set-Content move.js
+          node move.js
+          Start-Sleep 1
+          Add-Type -AssemblyName System.Windows.Forms
+          "cursor now: " + [System.Windows.Forms.Cursor]::Position + "  screen: " + [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          Get-Content real.log
