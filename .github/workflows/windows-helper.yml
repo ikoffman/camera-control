@@ -54,25 +54,20 @@ jobs:
         run: |
           Remove-Item Env:CAMERA_MOUSE_DRY -ErrorAction SilentlyContinue
           $env:CAMERA_MOUSE_DEBUG = "1"
-          # a window with one button at a known place
-          @'
-          Add-Type -AssemblyName System.Windows.Forms
-          $f = New-Object System.Windows.Forms.Form
-          $f.StartPosition = 'Manual'; $f.Location = New-Object System.Drawing.Point(100, 100); $f.Size = New-Object System.Drawing.Size(500, 400); $f.TopMost = $true
-          $b = New-Object System.Windows.Forms.Button
-          $b.Text = 'Play'; $b.Location = New-Object System.Drawing.Point(150, 120); $b.Size = New-Object System.Drawing.Size(120, 40)
-          $f.Controls.Add($b)
-          $f.Add_Shown({ $p = $b.PointToScreen((New-Object System.Drawing.Point(60, 20))); Set-Content -Path btn.txt -Value "$($p.X),$($p.Y)" })
-          [System.Windows.Forms.Application]::Run($f)
-          '@ | Set-Content form.ps1
-          Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'form.ps1'
+          # a native dialog with an OK button (MessageBox uses a real Win32 button)
+          Start-Process powershell -ArgumentList '-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; [void][System.Windows.Forms.MessageBox]::Show('snap test', 'CamTest')"
           Start-Process cmd.exe -ArgumentList '/c', 'tools\windows\camera-mouse.bat' -RedirectStandardOutput real.log -RedirectStandardError real.err -WindowStyle Hidden
           Start-Sleep 7
-          $c = (Get-Content btn.txt).Split(','); $cx = [int]$c[0]; $cy = [int]$c[1]; "button centre: $cx,$cy"
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          $AE = [System.Windows.Automation.AutomationElement]
+          $win = $AE::RootElement.FindFirst('Children', (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, 'CamTest')))
+          $ok = $win.FindFirst('Descendants', (New-Object System.Windows.Automation.PropertyCondition($AE::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))
+          $r = $ok.Current.BoundingRectangle; "OK button: $r"
+          $cx = [int]($r.X + $r.Width / 2); $cy = [int]($r.Y + $r.Height / 2); "button centre: $cx,$cy"
           Add-Type -AssemblyName System.Windows.Forms
           $sw = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          # point 25px right of and 15px below the centre, then hold still
-          $x = ($cx + 25) / ($sw.Width - 1); $y = ($cy + 15) / ($sw.Height - 1)
+          # point 20px right of and 8px below the centre, then hold still
+          $x = ($cx + 20) / ($sw.Width - 1); $y = ($cy + 8) / ($sw.Height - 1)
           @"
           const WebSocket = require("ws");
           const ws = new WebSocket("ws://localhost:8765/ws", { origin: "https://ikoffman.github.io" });
