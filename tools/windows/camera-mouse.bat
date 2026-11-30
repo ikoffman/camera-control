@@ -85,7 +85,7 @@ function Wait-Task($task) {
 }
 
 function Serve-Socket($ctx) {
-  $wsc = Wait-Task ($ctx.AcceptWebSocketAsync($null))
+  $wsc = Wait-Task ($ctx.AcceptWebSocketAsync([NullString]::Value))
   $ws = $wsc.WebSocket
   Write-Host "Phone page connected. The phone now moves this computer's mouse."
   $buf = New-Object byte[] 8192
