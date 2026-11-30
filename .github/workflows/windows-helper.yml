@@ -17,17 +17,15 @@ jobs:
           $b = [IO.File]::ReadAllBytes("tools\windows\camera-mouse.bat")
           $lf = ($b | Where-Object { $_ -eq 10 }).Count; $cr = ($b | Where-Object { $_ -eq 13 }).Count
           "LF=$lf CR=$cr"; if ($lf -ne $cr) { throw "camera-mouse.bat must use CRLF" }
-      - name: Start helper (dry run) the way a double-click does
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start helper (dry run) like a double-click, send gestures, check a foreign origin is refused
         run: |
           $env:CAMERA_MOUSE_DRY = "1"
           Start-Process cmd.exe -ArgumentList '/c', 'tools\windows\camera-mouse.bat' -RedirectStandardOutput dry.log -RedirectStandardError dry.err -WindowStyle Hidden
           Start-Sleep 6
           Get-Content dry.log, dry.err -ErrorAction SilentlyContinue
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Send gestures from the allowed origin, and check a foreign origin is refused
-        run: |
           npm install --no-save --silent ws@8.18.0
           @'
           const WebSocket = require("ws");
