@@ -1,0 +1,62 @@
+name: Windows helper test
+on:
+  pull_request:
+    paths: ['tools/windows/**', '.github/workflows/windows-helper.yml']
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the .bat keeps Windows line endings
+        run: |
+          $b = [IO.File]::ReadAllBytes("tools\windows\camera-mouse.bat")
+          $lf = ($b | Where-Object { $_ -eq 10 }).Count; $cr = ($b | Where-Object { $_ -eq 13 }).Count
+          "LF=$lf CR=$cr"; if ($lf -ne $cr) { throw "camera-mouse.bat must use CRLF" }
+      - name: Start helper (dry run) the way a double-click does
+        run: |
+          $env:CAMERA_MOUSE_DRY = "1"
+          Start-Process cmd.exe -ArgumentList '/c', 'tools\windows\camera-mouse.bat' -RedirectStandardOutput dry.log -RedirectStandardError dry.err -WindowStyle Hidden
+          Start-Sleep 6
+          Get-Content dry.log, dry.err -ErrorAction SilentlyContinue
+      - name: Send gestures from the allowed origin, and check a foreign origin is refused
+        run: |
+          function Send-All([string]$origin, [string[]]$msgs) {
+            $ws = New-Object System.Net.WebSockets.ClientWebSocket
+            $ws.Options.SetRequestHeader("Origin", $origin)
+            $ws.ConnectAsync([Uri]"ws://localhost:8765/ws", [Threading.CancellationToken]::None).Wait()
+            foreach ($m in $msgs) {
+              $bytes = [Text.Encoding]::UTF8.GetBytes($m)
+              $ws.SendAsync((New-Object System.ArraySegment[byte] -ArgumentList (,$bytes)), 'Text', $true, [Threading.CancellationToken]::None).Wait()
+            }
+            Start-Sleep 1
+            $ws.CloseAsync('NormalClosure', 'bye', [Threading.CancellationToken]::None).Wait()
+          }
+          Send-All "https://ikoffman.github.io" @('{"t":"abs","x":0.5,"y":0.5}', '{"t":"dbl"}', '{"t":"click","b":"right"}', '{"t":"scroll","n":0.4}', '{"t":"key","k":"right"}')
+          $refused = $false
+          try { Send-All "https://evil.example" @('{"t":"click"}') } catch { $refused = $true; "foreign origin refused: $($_.Exception.InnerException.Message)" }
+          Start-Sleep 2
+          $log = Get-Content dry.log -Raw; $log
+          if (-not $refused) { throw "foreign origin was accepted" }
+          foreach ($want in @('"t":"abs"', '"t":"dbl"', '"t":"click"', '"t":"scroll"', '"t":"key"')) { if ($log -notmatch [regex]::Escape($want)) { throw "missing $want" } }
+          if ($log -match 'evil') { throw "foreign message reached the mouse" }
+          Get-Process powershell | Where-Object { $_.Id -ne $PID } | Stop-Process -Force
+      - name: Real mouse move (informational)
+        continue-on-error: true
+        run: |
+          Remove-Item Env:CAMERA_MOUSE_DRY -ErrorAction SilentlyContinue
+          Start-Process cmd.exe -ArgumentList '/c', 'tools\windows\camera-mouse.bat' -RedirectStandardOutput real.log -WindowStyle Hidden
+          Start-Sleep 6
+          $ws = New-Object System.Net.WebSockets.ClientWebSocket
+          $ws.Options.SetRequestHeader("Origin", "https://ikoffman.github.io")
+          $ws.ConnectAsync([Uri]"ws://localhost:8765/ws", [Threading.CancellationToken]::None).Wait()
+          $bytes = [Text.Encoding]::UTF8.GetBytes('{"t":"abs","x":0.25,"y":0.25}')
+          $ws.SendAsync((New-Object System.ArraySegment[byte] -ArgumentList (,$bytes)), 'Text', $true, [Threading.CancellationToken]::None).Wait()
+          Start-Sleep 1
+          Add-Type -AssemblyName System.Windows.Forms
+          "cursor now: " + [System.Windows.Forms.Cursor]::Position + "  screen: " + [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          Get-Content real.log

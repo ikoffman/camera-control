@@ -8,10 +8,11 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;800&display=swap">
 <style>
 /* PC side: shows a QR, receives hand gestures from the phone, moves a cursor here
-   (and the real mouse too when bridge.py runs on this computer). */
+   (and the real mouse too when the small helper program runs on this computer). */
 :root{
   --bg:#eef2f1; --panel:#ffffff; --fg:#14201d; --muted:#5b6b67; --line:#d3dcda;
   --accent:#0f8a6c; --accent-2:#e2f3ee; --warn:#c2410c; --hot:#ff4d6d;
+  --f-index:#22c55e; --f-middle:#3b82f6; --f-ring:#f97316; --f-pinky:#a855f7;
   --font:"Heebo",system-ui,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root{--bg:#0d1513;--panel:#15211e;--fg:#e4eeeb;--muted:#93a6a1;--line:#2a3a36;--accent:#34d3a6;--accent-2:#16352d;--warn:#fb923c;--hot:#ff6b85;color-scheme:dark}}
@@ -22,15 +23,17 @@ body{background:var(--bg);color:var(--fg);font:16px/1.5 var(--font);padding:14px
 h1{font:800 24px/1.2 var(--font);margin:0}
 h2{font:600 17px/1.3 var(--font);margin:0 0 8px}
 .top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:14px}
-.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pills{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:14px}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--muted)}
 .dot.on{background:var(--accent)} .dot.bad{background:var(--warn)} .dot.wait{background:#d4a017}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}
 button{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer}
 button:hover{border-color:var(--accent)}
-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
 .hint{font-size:14px;color:var(--muted)}
+label{display:inline-flex;gap:6px;align-items:center;font-size:14px}
 
 /* pairing */
 .pair{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;align-items:center;max-width:860px;margin:0 auto 16px}
@@ -44,23 +47,38 @@ ol.steps li{margin:6px 0}
 .code{font:600 22px/1 ui-monospace,monospace;letter-spacing:2px;direction:ltr;display:inline-block}
 
 /* connected strip */
-.live{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:center;margin-bottom:16px}
-@media (max-width:640px){.live{grid-template-columns:1fr}}
-.live canvas{width:200px;height:150px;background:#0d1513;border-radius:10px;display:block}
-.state{font-size:20px;font-weight:600;min-height:1.5em}
+.live{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:start;margin-bottom:16px}
+@media (max-width:760px){.live{grid-template-columns:1fr}}
+.state{font-size:22px;font-weight:600;min-height:1.5em}
+.legend{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+@media (max-width:900px){.legend{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.legend div{border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14px;transition:background .15s}
+.legend b{display:block;font-size:15px}
+.legend .sw{display:inline-block;width:11px;height:11px;border-radius:50%;margin-inline-end:6px;vertical-align:middle}
+.legend div.act{background:var(--accent-2);border-color:var(--accent)}
 
 /* playground */
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 @media (max-width:820px){.grid{grid-template-columns:1fr}}
 .play{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .tile{height:84px;border-radius:12px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:18px;background:var(--bg);user-select:none;transition:transform .12s,background .12s}
-.tile.hover{border-color:var(--accent)}
-.tile.hit{background:var(--accent);color:#fff;transform:scale(.96)}
+.tile.hover{border-color:var(--accent);border-width:2px}
+.tile.hit{color:#fff;transform:scale(.96)}
+.tile.hit.l{background:var(--f-index)} .tile.hit.d{background:var(--f-middle)} .tile.hit.r{background:var(--f-ring)}
 .scrollbox{height:220px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:6px 12px}
 .scrollbox div{padding:4px 0;border-bottom:1px solid var(--line)}
 #pad{width:100%;height:220px;border:1px dashed var(--line);border-radius:12px;background:var(--bg);display:block;touch-action:none}
+.stretch{position:relative;height:260px;border:1px dashed var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+#photo{position:absolute;left:50%;top:50%;width:160px;height:110px;margin:-55px 0 0 -80px;border-radius:12px;display:flex;align-items:center;justify-content:center;font:800 18px var(--font);color:#fff;
+  background:linear-gradient(135deg,#0f8a6c,#3b82f6 60%,#a855f7);box-shadow:0 6px 18px rgba(0,0,0,.18);transform-origin:center;user-select:none}
+#photo.grab{outline:3px solid var(--hot)}
 .slide{height:220px;border-radius:12px;display:flex;align-items:center;justify-content:center;font:800 48px/1 var(--font);color:#fff;background:var(--accent);transition:background .2s}
+.cmd{display:flex;gap:8px;align-items:stretch;margin:8px 0}
+.cmd code{flex:1;min-width:0;direction:ltr;text-align:left;font:13px/1.4 ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;word-break:break-all}
+ol.small{margin:6px 0;padding-inline-start:22px}
+ol.small li{margin:4px 0}
 
+#hands{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:97}
 #cursor{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:4px solid var(--hot);pointer-events:none;z-index:99;display:none;box-shadow:0 0 0 3px rgba(255,255,255,.7)}
 #cursor.down{background:var(--hot);transform:scale(.7)}
 #flash{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;font:800 22px var(--font);padding:8px 22px;border-radius:999px;z-index:98;pointer-events:none;opacity:0;transition:opacity .2s}
@@ -69,6 +87,7 @@ ol.steps li{margin:6px 0}
 </style>
 </head>
 <body>
+<canvas id="hands"></canvas>
 <div id="cursor"></div>
 <div id="flash"></div>
 
@@ -76,7 +95,8 @@ ol.steps li{margin:6px 0}
   <h1>הטלפון כעכבר</h1>
   <div class="pills">
     <span class="pill"><span class="dot" id="phoneDot"></span><span id="phoneTxt">מתכונן…</span></span>
-    <span class="pill" title="כשהתוכנה הקטנה (bridge.py) רצה במחשב הזה, הטלפון מזיז גם את העכבר האמיתי"><span class="dot" id="bridgeDot"></span><span id="bridgeTxt">עכבר אמיתי: לא פעיל</span></span>
+    <span class="pill" title="כשהתוכנה הקטנה רצה במחשב הזה, הטלפון מזיז את העכבר האמיתי"><span class="dot" id="bridgeDot"></span><span id="bridgeTxt">כל המחשב: כבוי</span></span>
+    <label class="pill"><input type="checkbox" id="showHands" checked> הצג ידיים</label>
     <button id="fsBtn">מסך מלא</button>
   </div>
 </div>
@@ -90,40 +110,65 @@ ol.steps li{margin:6px 0}
       <li>לוחצים על הקישור שמופיע, ובטלפון לוחצים "הפעל מצלמה" ומאשרים.</li>
       <li>מעמידים את הטלפון מולכם, ומזיזים את האצבע מול המצלמה.</li>
     </ol>
-    <p class="hint" style="margin:12px 0 0">הטלפון והמחשב צריכים להיות מחוברים לאותה רשת Wi-Fi. קוד החיבור: <span class="code" id="code">…</span></p>
+    <p style="margin:12px 0 0"><b>הסריקה לא עובדת?</b> פותחים בטלפון או בטאבלט את הכתובת <span class="code" style="font-size:17px;letter-spacing:0" id="joinUrl">ikoffman.github.io/camera-control/phone</span> ומקלידים את הקוד: <span class="code" id="code">…</span></p>
+    <p class="hint" style="margin:8px 0 0">הטלפון והמחשב צריכים להיות מחוברים לאותה רשת Wi-Fi. הקוד מתחלף בכל פעם שפותחים את הדף, ורק טלפון אחד יכול להתחבר.</p>
     <div class="link" id="link"></div>
   </div>
 </section>
 
 <section class="card live" id="live" hidden>
-  <canvas id="hand" width="400" height="300" aria-label="היד כפי שהטלפון רואה אותה"></canvas>
   <div>
     <div class="state" id="state">—</div>
-    <div class="hint">☝️ אצבע מזיזה · 🤏 צביטה קצרה = קליק · 🤏 צביטה ארוכה = גרירה · ✌️ שתי אצבעות = גלילה · 🖐️ כף פתוחה הצידה = חץ · ✊ אגרוף = עצירה</div>
-    <div class="row" style="margin-top:8px"><button id="showQr">הצג שוב את הקוד</button></div>
+    <div class="legend" id="legend">
+      <div data-c="none"><b>☝️ אצבע מורה</b>מזיזה את הסמן</div>
+      <div data-c="index"><b><span class="sw" style="background:var(--f-index)"></span>אגודל + מורה</b>קליק. מחזיקים = גרירה</div>
+      <div data-c="middle"><b><span class="sw" style="background:var(--f-middle)"></span>אגודל + אמה</b>דאבל קליק</div>
+      <div data-c="ring"><b><span class="sw" style="background:var(--f-ring)"></span>אגודל + קמיצה</b>קליק ימני</div>
+      <div data-c="pinky"><b><span class="sw" style="background:var(--f-pinky)"></span>אגודל + זרת</b>מחזיקים ומזיזים = גלילה</div>
+      <div data-c="two"><b>🙌 שתי ידיים בצביטה</b>תופסים ומותחים</div>
+      <div data-c="swipe"><b>🖐️ כף פתוחה הצידה</b>חץ ימינה/שמאלה</div>
+      <div data-c="fist"><b>✊ אגרוף</b>עצירה</div>
+    </div>
   </div>
+  <div><button id="showQr">הצג שוב את הקוד</button></div>
 </section>
 
 <div class="grid">
   <section class="card">
     <h2>לחיצות</h2>
-    <p class="hint" style="margin-top:0">מזיזים את העיגול האדום על משבצת ועושים צביטה קצרה.</p>
+    <p class="hint" style="margin-top:0">מזיזים את העיגול האדום על משבצת ונוגעים עם האגודל: במורה לקליק, באמה לדאבל קליק, בקמיצה לקליק ימני.</p>
     <div class="play" id="play"></div>
   </section>
   <section class="card">
+    <h2>תפיסה ומתיחה</h2>
+    <p class="hint" style="margin-top:0">שתי ידיים בצביטה על הריבוע: מקרבים ומרחיקים כדי למתוח. ביד אחת: מחזיקים אגודל+מורה כדי להזיז אותו. <button id="resetPhoto" style="padding:2px 10px">אפס</button></p>
+    <div class="stretch" id="stretch"><div id="photo">תפסו אותי</div></div>
+  </section>
+  <section class="card">
     <h2>גלילה</h2>
-    <p class="hint" style="margin-top:0">מעמידים את העיגול על הרשימה ומזיזים שתי אצבעות למעלה ולמטה.</p>
+    <p class="hint" style="margin-top:0">מעמידים את העיגול על הרשימה, נוגעים באגודל בזרת ומזיזים את היד למעלה ולמטה.</p>
     <div class="scrollbox" id="scrollbox"></div>
   </section>
   <section class="card">
     <h2>ציור (גרירה)</h2>
-    <p class="hint" style="margin-top:0">מחזיקים צביטה בתוך המסגרת ומזיזים את היד. <button id="clearPad" style="padding:2px 10px">נקה</button></p>
+    <p class="hint" style="margin-top:0">מחזיקים אגודל+מורה בתוך המסגרת ומזיזים את היד. <button id="clearPad" style="padding:2px 10px">נקה</button></p>
     <canvas id="pad"></canvas>
   </section>
   <section class="card">
     <h2>מצגת</h2>
     <p class="hint" style="margin-top:0">כף יד פתוחה, תנועה מהירה ימינה או שמאלה.</p>
     <div class="slide" id="slide">שקופית 1</div>
+  </section>
+  <section class="card" id="whole">
+    <h2>לשלוט בכל המחשב (Windows)</h2>
+    <p class="hint" style="margin-top:0">דף אינטרנט לא יכול להזיז את העכבר האמיתי. תוכנה קטנה שרצה בחלון אחד עושה את זה, בלי להתקין כלום:</p>
+    <ol class="small">
+      <li>לוחצים על מקש Windows, מקלידים <b>PowerShell</b> ולוחצים Enter.</li>
+      <li>לוחצים "העתק", מדביקים בחלון הכחול (קליק ימני) ולוחצים Enter.</li>
+      <li>אם Chrome שואל אם לאפשר לאתר גישה להתקנים או לאפליקציות במחשב, לוחצים "אפשר".</li>
+    </ol>
+    <div class="cmd"><code id="cmd"></code><button class="primary" id="copyCmd">העתק</button></div>
+    <p class="hint">כל עוד החלון הכחול פתוח, הטלפון מזיז את העכבר בכל המחשב. סוגרים את החלון, והשליטה נעצרת. התוכנה מקבלת פקודות רק מהדף הזה. אפשר גם <a id="batLink" href="../tools/windows/camera-mouse.bat" download>להוריד קובץ</a> וללחוץ עליו פעמיים.</p>
   </section>
 </div>
 
@@ -135,100 +180,153 @@ const params = new URLSearchParams(location.search);
 // ?broker=host:port lets a test point both pages at a local PeerJS server.
 function peerOpts(){const b=params.get("broker");if(!b)return{debug:1};const[host,port]=b.split(":");
   return{host,port:+port||9000,path:"/",secure:location.protocol==="https:",debug:1}}
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,isFinite(v)?v:a));
 
 // ---------- playground ----------
 for(let i=1;i<=6;i++){const d=document.createElement("div");d.className="tile";d.textContent="משבצת "+i;
-  d.addEventListener("click",()=>{d.classList.add("hit");setTimeout(()=>d.classList.remove("hit"),350)});$("#play").appendChild(d)}
+  const hit=(c,txt)=>{d.className="tile hit "+c;d.textContent=txt;clearTimeout(d._t);d._t=setTimeout(()=>{d.className="tile";d.textContent="משבצת "+i},600)};
+  d.addEventListener("click",()=>hit("l","קליק"));d.addEventListener("dblclick",()=>hit("d","דאבל!"));
+  d.addEventListener("contextmenu",e=>{e.preventDefault();hit("r","ימני")});$("#play").appendChild(d)}
 for(let i=1;i<=50;i++){const p=document.createElement("div");p.textContent="שורה "+i+" ברשימה ארוכה";$("#scrollbox").appendChild(p)}
 const pad=$("#pad"), pctx=pad.getContext("2d");
-function sizePad(){const r=pad.getBoundingClientRect();pad.width=r.width*devicePixelRatio;pad.height=r.height*devicePixelRatio}
-sizePad();addEventListener("resize",sizePad);
+function sizeCanvases(){const r=pad.getBoundingClientRect();pad.width=r.width*devicePixelRatio;pad.height=r.height*devicePixelRatio;
+  hc.width=innerWidth*devicePixelRatio;hc.height=innerHeight*devicePixelRatio;sendScreen()}
 $("#clearPad").onclick=()=>pctx.clearRect(0,0,pad.width,pad.height);
 let slideN=1;const SLIDE_COLORS=["#0f8a6c","#2563eb","#9333ea","#c2410c","#be123c"];
 function slide(d){slideN=Math.max(1,slideN+d);$("#slide").textContent="שקופית "+slideN;$("#slide").style.background=SLIDE_COLORS[(slideN-1)%SLIDE_COLORS.length]}
 $("#fsBtn").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
+// stretchable photo
+const photo=$("#photo");let PT={x:0,y:0,s:1};
+function applyPhoto(){photo.style.transform=`translate(${PT.x}px,${PT.y}px) scale(${PT.s})`}
+$("#resetPhoto").onclick=()=>{PT={x:0,y:0,s:1};applyPhoto()};
+const inside=(el,x,y)=>{const r=el.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom};
 
 // ---------- status ----------
 function setPill(dot,txt,state,text){$(dot).className="dot "+state;$(txt).textContent=text}
 let flashTimer;function flash(t){const f=$("#flash");f.textContent=t;f.classList.add("on");clearTimeout(flashTimer);flashTimer=setTimeout(()=>f.classList.remove("on"),700)}
+function legend(key){document.querySelectorAll("#legend div").forEach(d=>d.classList.toggle("act",d.dataset.c===key))}
 
 // ---------- virtual cursor ----------
-const cur=$("#cursor");let vx=innerWidth/2,vy=innerHeight/2,isDown=false,lastPad=null,hoverEl=null;
-function showCursor(){cur.style.display=bridgeOn()?"none":"block";cur.style.left=vx+"px";cur.style.top=vy+"px";cur.classList.toggle("down",isDown);
+const cur=$("#cursor");let vx=innerWidth/2,vy=innerHeight/2,isDown=false,lastPad=null,hoverEl=null,dragPhoto=null;
+function showCursor(){cur.style.display=bridgeOn()||!conn?"none":"block";cur.style.left=vx+"px";cur.style.top=vy+"px";cur.classList.toggle("down",isDown);
   const e=elAt();const tile=e&&e.closest&&e.closest(".tile");if(tile!==hoverEl){hoverEl&&hoverEl.classList.remove("hover");tile&&tile.classList.add("hover");hoverEl=tile}
-  if(isDown)drawOnPad()}
-function elAt(){return document.elementFromPoint(vx,vy)} // cursor has pointer-events:none
-function drawOnPad(){const r=pad.getBoundingClientRect();
-  if(vx<r.left||vx>r.right||vy<r.top||vy>r.bottom){lastPad=null;return}
-  const p={x:(vx-r.left)*devicePixelRatio,y:(vy-r.top)*devicePixelRatio};
+  if(isDown){if(dragPhoto){PT.x=dragPhoto.x+vx-dragPhoto.vx;PT.y=dragPhoto.y+vy-dragPhoto.vy;applyPhoto()}else drawOnPad()}}
+function elAt(){return document.elementFromPoint(vx,vy)} // overlays have pointer-events:none
+function drawOnPad(){
+  if(!inside(pad,vx,vy)){lastPad=null;return}
+  const r=pad.getBoundingClientRect(),p={x:(vx-r.left)*devicePixelRatio,y:(vy-r.top)*devicePixelRatio};
   if(lastPad){pctx.strokeStyle=getComputedStyle(document.body).getPropertyValue("--hot").trim()||"#ff4d6d";pctx.lineWidth=5*devicePixelRatio;pctx.lineCap="round";
     pctx.beginPath();pctx.moveTo(lastPad.x,lastPad.y);pctx.lineTo(p.x,p.y);pctx.stroke()}
   lastPad=p}
 
+// two-hand grab & stretch
+let two=null;
+function onTwo(m){
+  if(m.end){if(two){photo.classList.remove("grab");two=null}return}
+  const a={x:m.a[0]*innerWidth,y:m.a[1]*innerHeight},b={x:m.b[0]*innerWidth,y:m.b[1]*innerHeight};
+  const mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2},d=Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
+  if(!two){two={d0:d,mid0:mid,base:{...PT},hold:inside($("#stretch"),mid.x,mid.y)};photo.classList.toggle("grab",two.hold)}
+  two.a=a;two.b=b;two.ratio=d/two.d0;
+  if(two.hold){PT.s=clamp(two.base.s*two.ratio,.3,4);PT.x=two.base.x+mid.x-two.mid0.x;PT.y=two.base.y+mid.y-two.mid0.y;applyPhoto()}
+}
+
 // ---------- messages from the phone ----------
+let lastHand=null,lastHandT=0;
 function onMsg(m){
   if(!m||typeof m!=="object")return;
-  if(m.t==="hand"){drawHand(m.p||[]);if(m.s)$("#state").textContent=m.s;return}
+  if(m.t==="hand"){lastHand=m;lastHandT=performance.now();if(m.s)$("#state").textContent=m.s;
+    legend(two?"two":m.c?m.c:/✊/.test(m.s||"")?"fist":(m.p&&m.p.length)?"none":"");return}
+  if(m.t==="two"){onTwo(m);return}
   forward(m);
   switch(m.t){
     case "abs":vx=clamp(+m.x,0,1)*innerWidth;vy=clamp(+m.y,0,1)*innerHeight;showCursor();break;
     case "rel":vx=clamp(vx+ +m.dx*innerWidth,0,innerWidth);vy=clamp(vy+ +m.dy*innerHeight,0,innerHeight);showCursor();break;
-    case "down":isDown=true;lastPad=null;showCursor();break;
-    case "up":isDown=false;lastPad=null;showCursor();break;
-    case "click":flash(m.b==="right"?"קליק ימני":"קליק");if(m.b!=="right"&&!bridgeOn()){const e=elAt();e&&e.click()}break;
+    case "down":isDown=true;lastPad=null;dragPhoto=inside(photo,vx,vy)?{x:PT.x,y:PT.y,vx,vy}:null;if(dragPhoto)photo.classList.add("grab");showCursor();break;
+    case "up":isDown=false;lastPad=null;if(dragPhoto)photo.classList.remove("grab");dragPhoto=null;showCursor();break;
+    case "click":flash(m.b==="right"?"קליק ימני":"קליק");if(!bridgeOn()){const e=elAt();if(e){if(m.b==="right")e.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true,clientX:vx,clientY:vy}));else e.click()}}break;
+    case "dbl":flash("דאבל קליק");if(!bridgeOn()){const e=elAt();e&&e.dispatchEvent(new MouseEvent("dblclick",{bubbles:true,clientX:vx,clientY:vy}))}break;
     case "scroll":if(!bridgeOn()){const e=elAt();const s=e&&e.closest&&e.closest(".scrollbox");(s||document.scrollingElement).scrollBy(0,-(+m.n)*40)}break;
-    case "key":flash({left:"⬅ חץ שמאלה",right:"חץ ימינה ➡"}[m.k]||"מקש "+m.k);if(m.k==="right")slide(1);if(m.k==="left")slide(-1);break;
-    case "zoom":flash(+m.n>0?"זום פנימה":"זום החוצה");break;
+    case "key":flash({left:"⬅ חץ שמאלה",right:"חץ ימינה ➡"}[m.k]||"מקש "+m.k);legend("swipe");if(m.k==="right")slide(1);if(m.k==="left")slide(-1);break;
   }
 }
-const clamp=(v,a,b)=>Math.min(b,Math.max(a,isFinite(v)?v:a));
 
-// small skeleton preview of what the phone sees
-const hc=$("#hand"),hx=hc.getContext("2d");
+// ---------- hands drawn over the whole page ----------
+const hc=$("#hands"),hx=hc.getContext("2d");
 const BONES=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
-function drawHand(hands){hx.clearRect(0,0,hc.width,hc.height);
-  if(!hands.length){hx.fillStyle="#93a6a1";hx.font="600 26px Heebo,sans-serif";hx.textAlign="center";hx.fillText("לא רואה יד",hc.width/2,hc.height/2);return}
-  for(const p of hands){const P=i=>[p[i*2]*hc.width,p[i*2+1]*hc.height];
-    hx.strokeStyle="#34d3a6";hx.lineWidth=4;for(const[a,b]of BONES){const[x1,y1]=P(a),[x2,y2]=P(b);hx.beginPath();hx.moveTo(x1,y1);hx.lineTo(x2,y2);hx.stroke()}
-    const[x,y]=P(8);hx.fillStyle="#ff4d6d";hx.beginPath();hx.arc(x,y,9,0,7);hx.fill()}}
+const TIPS={index:8,middle:12,ring:16,pinky:20},FCOL={index:"#22c55e",middle:"#3b82f6",ring:"#f97316",pinky:"#a855f7"};
+function render(){
+  requestAnimationFrame(render);
+  const W=hc.width,H=hc.height,k=devicePixelRatio;hx.clearRect(0,0,W,H);
+  if(!$("#showHands").checked||!lastHand||performance.now()-lastHandT>500)return;
+  const hands=lastHand.p||[];
+  // in air-mouse mode the hand is shifted so the pointing finger sits on the cursor
+  let ox=0,oy=0;if(lastHand.m==="air"&&lastHand.ptr&&!two){ox=vx-lastHand.ptr[0]*innerWidth;oy=vy-lastHand.ptr[1]*innerHeight}
+  hands.forEach((p,hi)=>{
+    const P=i=>[(p[i*2]*innerWidth+ox)*k,(p[i*2+1]*innerHeight+oy)*k];
+    hx.globalAlpha=.55;hx.strokeStyle="#0f8a6c";hx.lineWidth=7*k;hx.lineCap="round";
+    for(const[a,b]of BONES){const[x1,y1]=P(a),[x2,y2]=P(b);hx.beginPath();hx.moveTo(x1,y1);hx.lineTo(x2,y2);hx.stroke()}
+    hx.globalAlpha=.9;
+    for(const f in TIPS){const[x,y]=P(TIPS[f]);const on=hi===lastHand.i&&lastHand.c===f;
+      hx.fillStyle=FCOL[f];hx.beginPath();hx.arc(x,y,(on?16:9)*k,0,7);hx.fill()}
+    const[x,y]=P(4);hx.fillStyle="#fff";hx.strokeStyle="#14201d";hx.lineWidth=2*k;hx.beginPath();hx.arc(x,y,9*k,0,7);hx.fill();hx.stroke();
+  });
+  if(two&&two.a){ // grab points + stretch amount
+    hx.globalAlpha=1;hx.strokeStyle="#ff4d6d";hx.lineWidth=4*k;hx.setLineDash([12*k,8*k]);
+    hx.beginPath();hx.moveTo(two.a.x*k,two.a.y*k);hx.lineTo(two.b.x*k,two.b.y*k);hx.stroke();hx.setLineDash([]);
+    for(const q of[two.a,two.b]){hx.fillStyle="#ff4d6d";hx.beginPath();hx.arc(q.x*k,q.y*k,14*k,0,7);hx.fill()}
+    hx.fillStyle="#ff4d6d";hx.font=`800 ${24*k}px Heebo,sans-serif`;hx.textAlign="center";
+    hx.fillText("×"+two.ratio.toFixed(2),(two.a.x+two.b.x)/2*k,((two.a.y+two.b.y)/2-22)*k);hx.textAlign="start"}
+  hx.globalAlpha=1;
+}
+requestAnimationFrame(render);
 
-// ---------- optional: real mouse through bridge.py on this computer ----------
-let ws=null;const bridgeOn=()=>ws&&ws.readyState===1;
+// ---------- optional: real mouse through the helper program on this computer ----------
+let ws=null;const bridgeOn=()=>!!(ws&&ws.readyState===1);
 function forward(m){if(bridgeOn())ws.send(JSON.stringify(m))}
 function tryBridge(){
   if(ws)return;
-  try{ws=new WebSocket("ws://127.0.0.1:8765/ws")}catch{ws=null;return}
-  ws.onopen=()=>{setPill("#bridgeDot","#bridgeTxt","on","עכבר אמיתי: פעיל");showCursor()};
-  ws.onclose=()=>{ws=null;setPill("#bridgeDot","#bridgeTxt","","עכבר אמיתי: לא פעיל");cur.style.display=conn?"block":"none"};
+  try{ws=new WebSocket("ws://localhost:8765/ws")}catch{ws=null;return}
+  ws.onopen=()=>{setPill("#bridgeDot","#bridgeTxt","on","כל המחשב: פעיל");$("#whole").hidden=true;sendScreen();showCursor()};
+  ws.onclose=()=>{const was=$("#whole").hidden;ws=null;setPill("#bridgeDot","#bridgeTxt","","כל המחשב: כבוי");$("#whole").hidden=false;if(was)sendScreen();showCursor()};
   ws.onerror=()=>{};
 }
-if(params.get("bridge")!=="0"){tryBridge();setInterval(tryBridge,5000)}
+if(params.get("bridge")!=="0"){tryBridge();setInterval(tryBridge,4000)}
+const CMD="[Net.ServicePointManager]::SecurityProtocol=3072; iex (New-Object Net.WebClient).DownloadString('"+new URL("../tools/windows/camera-mouse.bat",location.href).href+"')";
+$("#cmd").textContent=CMD;
+$("#copyCmd").onclick=async()=>{try{await navigator.clipboard.writeText(CMD);$("#copyCmd").textContent="הועתק ✓"}catch{
+  const r=document.createRange();r.selectNodeContents($("#cmd"));getSelection().removeAllRanges();getSelection().addRange(r);$("#copyCmd").textContent="סמנתי, לחצו Ctrl+C"}
+  setTimeout(()=>$("#copyCmd").textContent="העתק",2500)};
 
 // ---------- pairing over WebRTC (PeerJS free public broker) ----------
+// The code lives only in this tab (sessionStorage): a reload keeps it, a new tab gets a new one.
 const KEY="cc-pc-id";
 function newId(){const a="abcdefghjkmnpqrstuvwxyz23456789",r=crypto.getRandomValues(new Uint8Array(6));let s="";for(const b of r)s+=a[b%a.length];return s}
-let shortId;try{shortId=localStorage.getItem(KEY)}catch{}
+let shortId;try{shortId=sessionStorage.getItem(KEY)}catch{}
 if(!shortId||!/^[a-z0-9]{6}$/.test(shortId))shortId=newId();
 let peer=null,conn=null,takenTries=0;
+function sendScreen(){if(conn&&conn.open){const real=bridgeOn();conn.send({t:"screen",w:real?screen.width:innerWidth,h:real?screen.height:innerHeight})}}
 
 function phoneUrl(id){return new URL("../phone/?id="+id+(params.get("broker")?"&broker="+encodeURIComponent(params.get("broker")):""),location.href).href}
 function showQR(id){
   const url=phoneUrl(id);const q=qrcode(0,"M");q.addData(url);q.make();
   $("#qr").innerHTML=q.createSvgTag({cellSize:6,margin:2,scalable:true});$("#qr").classList.remove("wait");
   $("#code").textContent=id;$("#link").textContent=url;
+  $("#joinUrl").textContent=new URL("../phone",location.href).href.replace(/^https?:\/\//,"");
 }
 function startPeer(){
   setPill("#phoneDot","#phoneTxt","wait","מתחבר לשרת החיבור…");
   peer=new Peer("ikcc-"+shortId,peerOpts());
-  peer.on("open",()=>{takenTries=0;try{localStorage.setItem(KEY,shortId)}catch{};showQR(shortId);
+  peer.on("open",()=>{takenTries=0;try{sessionStorage.setItem(KEY,shortId)}catch{};showQR(shortId);
     if(!conn)setPill("#phoneDot","#phoneTxt","wait","מחכה לטלפון")});
   peer.on("connection",c=>{
-    if(conn&&conn!==c){try{conn.close()}catch{}}
+    // only one phone at a time; a second one is turned away
+    if(conn&&conn.open){c.on("open",()=>{try{c.send({t:"busy"})}catch{}setTimeout(()=>c.close(),300)});return}
+    if(conn){try{conn.close()}catch{}}
     conn=c;
-    c.on("open",()=>{setPill("#phoneDot","#phoneTxt","on","הטלפון מחובר");$("#pair").hidden=true;$("#live").hidden=false;drawHand([]);showCursor()});
+    c.on("open",()=>{setPill("#phoneDot","#phoneTxt","on","הטלפון מחובר");$("#pair").hidden=true;$("#live").hidden=false;sendScreen();showCursor()});
     c.on("data",onMsg);
-    c.on("close",()=>{if(conn!==c)return;conn=null;if(isDown)onMsg({t:"up"});
-      setPill("#phoneDot","#phoneTxt","wait","הטלפון התנתק, מחכה שיחזור");cur.style.display="none"});
+    c.on("close",()=>{if(conn!==c)return;conn=null;if(isDown)onMsg({t:"up"});onTwo({end:1});lastHand=null;
+      setPill("#phoneDot","#phoneTxt","wait","הטלפון התנתק, מחכה שיחזור");showCursor()});
   });
   peer.on("disconnected",()=>{if(!peer.destroyed)setTimeout(()=>{try{peer.reconnect()}catch{}},2000)});
   peer.on("error",e=>{
@@ -241,8 +339,9 @@ function startPeer(){
 }
 $("#showQr").onclick=()=>{$("#pair").hidden=false;$("#pair").scrollIntoView({behavior:"smooth"})};
 addEventListener("beforeunload",()=>{try{peer&&peer.destroy()}catch{}});
+addEventListener("resize",sizeCanvases);sizeCanvases();
 startPeer();
-window.__pc={onMsg,get v(){return[vx,vy,isDown]},get connected(){return !!(conn&&conn.open)},get id(){return shortId}}; // for tests
+window.__pc={onMsg,get v(){return[vx,vy,isDown]},get connected(){return !!(conn&&conn.open)},get id(){return shortId},get photo(){return{...PT}}}; // for tests
 </script>
 </body>
 </html>

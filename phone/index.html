@@ -45,6 +45,9 @@ input[type=range]{flex:1;min-width:120px}
 .ask{max-width:560px;margin:20px auto;text-align:center}
 .ask input{font:600 26px ui-monospace,monospace;letter-spacing:3px;text-align:center;width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg);direction:ltr}
 details summary{cursor:pointer;font-weight:600}
+.legend{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px;margin:0}
+.legend dt{font-weight:600}.legend dd{margin:0;color:var(--muted)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:4px}
 </style>
 </head>
 <body>
@@ -55,7 +58,7 @@ details summary{cursor:pointer;font-weight:600}
 
 <div class="ask" id="ask" hidden>
   <p>הקלידו את קוד החיבור שמופיע במסך המחשב:</p>
-  <input id="codeIn" maxlength="6" autocomplete="off" autocapitalize="off" inputmode="text" aria-label="קוד חיבור">
+  <input id="codeIn" maxlength="6" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" aria-label="קוד חיבור">
   <button class="primary" id="codeBtn">התחבר</button>
 </div>
 
@@ -70,19 +73,30 @@ details summary{cursor:pointer;font-weight:600}
 
   <div class="opts">
     <div class="seg" id="modes">
-      <button data-mode="air" class="sel"><b>עכבר אוויר</b><span>האצבע מזיזה את הסמן כמו עכבר</span></button>
-      <button data-mode="screen"><b>הצבעה ישירה</b><span>כל המסגרת היא המסך</span></button>
+      <button data-mode="screen" class="sel"><b>הצבעה ישירה</b><span>המסגרת היא המסך</span></button>
+      <button data-mode="air"><b>עכבר אוויר</b><span>האצבע מזיזה כמו עכבר</span></button>
     </div>
     <div class="row">
       <select id="camSel" aria-label="בחירת מצלמה"><option value="user">מצלמה קדמית</option><option value="environment">מצלמה אחורית</option></select>
       <label><input type="checkbox" id="pause"> השהה</label>
     </div>
+    <div class="row"><label style="flex:1">יציבות <input type="range" id="steady" min="1" max="5" step="1" value="3"> <span id="steadyV">3</span></label></div>
     <details>
-      <summary>הגדרות</summary>
-      <div class="row" style="margin-top:8px"><label style="flex:1">מהירות <input type="range" id="speed" min="0.5" max="4" step="0.1" value="2"> <span id="speedV">2</span></label></div>
+      <summary>עוד הגדרות</summary>
+      <div class="row" style="margin-top:8px"><label style="flex:1">גודל המסגרת <input type="range" id="frame" min="0.4" max="0.9" step="0.05" value="0.6"></label></div>
+      <div class="row"><label style="flex:1">מהירות (עכבר אוויר) <input type="range" id="speed" min="0.5" max="4" step="0.1" value="2"> <span id="speedV">2</span></label></div>
       <div class="row"><label><input type="checkbox" id="mirror" checked> מראה</label><label><input type="checkbox" id="flipY"> הפוך למעלה/למטה</label></div>
     </details>
-    <p class="hint">☝️ אצבע מזיזה · 🤏 צביטה קצרה = קליק · 🤏 צביטה ארוכה = גרירה · 🖖 אגודל+אמה = קליק ימני · ✌️ שתי אצבעות = גלילה · 🖐️ כף פתוחה מהר הצידה = חץ · ✊ אגרוף = עצירה</p>
+    <dl class="legend">
+      <dt>☝️ אצבע מורה</dt><dd>מזיזה את הסמן</dd>
+      <dt><span class="sw" style="background:#22c55e"></span>אגודל + מורה</dt><dd>קליק. מחזיקים = גרירה</dd>
+      <dt><span class="sw" style="background:#3b82f6"></span>אגודל + אמה</dt><dd>דאבל קליק</dd>
+      <dt><span class="sw" style="background:#f97316"></span>אגודל + קמיצה</dt><dd>קליק ימני</dd>
+      <dt><span class="sw" style="background:#a855f7"></span>אגודל + זרת</dt><dd>מחזיקים ומזיזים את היד למעלה/למטה = גלילה</dd>
+      <dt>🙌 שתי ידיים בצביטה</dt><dd>תופסים ומותחים (זום)</dd>
+      <dt>🖐️ כף פתוחה מהר הצידה</dt><dd>חץ ימינה או שמאלה</dd>
+      <dt>✊ אגרוף</dt><dd>עצירה, הסמן לא זז</dd>
+    </dl>
   </div>
 </div>
 
@@ -92,7 +106,8 @@ const MP="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const $=s=>document.querySelector(s);
 const params=new URLSearchParams(location.search);
 const video=$("#video"),cv=$("#overlay"),ctx=cv.getContext("2d");
-let landmarker=null,running=false,mode="air";
+let landmarker=null,running=false,mode="screen";
+let pcW=16,pcH=9; // PC screen shape, sent by the PC page
 
 // ---------- connection to the PC page ----------
 function peerOpts(){const b=params.get("broker");if(!b)return{debug:1};const[host,port]=b.split(":");
@@ -107,15 +122,17 @@ function connectPc(){
     peer.on("open",connectPc);
     peer.on("disconnected",()=>{if(!peer.destroyed)setTimeout(()=>{try{peer.reconnect()}catch{}},2000)});
     peer.on("error",e=>{
-      if(e.type==="peer-unavailable")setPc("bad","לא מוצא את המחשב. ודאו שהדף פתוח שם");
+      if(e.type==="peer-unavailable")setPc("bad","לא מוצא את המחשב. סרקו שוב את הקוד");
       else setPc("bad","בעיית חיבור, מנסה שוב…");
       retry=setTimeout(connectPc,3000)});
     setPc("wait","מתחבר…");return}
-  if(!peer.open){return}
+  if(!peer.open)return;
   setPc("wait","מתחבר למחשב…");
   const c=peer.connect("ikcc-"+pcId,{reliable:true,serialization:"json"});
   conn=c;
   c.on("open",()=>{if(conn===c)setPc("on","מחובר למחשב")});
+  c.on("data",m=>{if(m&&m.t==="screen"&&m.w>0&&m.h>0){pcW=m.w;pcH=m.h}
+    if(m&&m.t==="busy"){setPc("bad","טלפון אחר כבר מחובר למחשב");conn=null;try{c.close()}catch{}}});
   c.on("close",()=>{if(conn!==c)return;conn=null;setPc("bad","החיבור נותק, מתחבר שוב…");retry=setTimeout(connectPc,2000)});
 }
 function begin(){if(!/^[a-z0-9]{6}$/.test(pcId)){$("#ask").hidden=false;return}$("#ask").hidden=true;connectPc()}
@@ -123,32 +140,40 @@ $("#codeBtn").onclick=()=>{pcId=$("#codeIn").value.toLowerCase().replace(/[^a-z0
   if(pcId.length===6){history.replaceState(null,"","?id="+pcId+(params.get("broker")?"&broker="+params.get("broker"):""));begin()}};
 begin();
 
-// ---------- One Euro filter ----------
-class OneEuro{constructor(minCut=1.2,beta=0.02,dCut=1){this.minCut=minCut;this.beta=beta;this.dCut=dCut;this.x=null;this.dx=0;this.t=0}
+// ---------- One Euro filter; the "steadiness" slider sets how hard it smooths ----------
+class OneEuro{constructor(minCut,beta,dCut=1){this.minCut=minCut;this.beta=beta;this.dCut=dCut;this.x=null;this.dx=0;this.t=0}
   a(c,dt){const r=2*Math.PI*c*dt;return r/(r+1)}
   f(x,t){if(this.x===null){this.x=x;this.t=t;return x}const dt=Math.max((t-this.t)/1000,1e-3);this.t=t;
     const dx=(x-this.x)/dt;this.dx+=this.a(this.dCut,dt)*(dx-this.dx);const c=this.minCut+this.beta*Math.abs(this.dx);
     this.x+=this.a(c,dt)*(x-this.x);return this.x}
   reset(){this.x=null;this.dx=0}}
-const fx=new OneEuro(),fy=new OneEuro();
+const STEADY=[null,{c:2.0,b:.08,dz:.0015},{c:1.1,b:.06,dz:.0025},{c:.6,b:.05,dz:.004},{c:.35,b:.04,dz:.006},{c:.2,b:.03,dz:.009}];
+const fx=new OneEuro(.6,.05),fy=new OneEuro(.6,.05);
+function applySteady(){const s=STEADY[+$("#steady").value];fx.minCut=fy.minCut=s.c;fx.beta=fy.beta=s.b;$("#steadyV").textContent=$("#steady").value}
+$("#steady").oninput=applySteady;applySteady();
 
 // ---------- actions (sent to the PC) ----------
 const speedEl=$("#speed");speedEl.oninput=()=>$("#speedV").textContent=speedEl.value;
 let isDown=false,flashTxt="",flashT=0;
 function flash(t){flashTxt=t;flashT=performance.now();navigator.vibrate?.(25)}
 const r4=v=>Math.round(v*1e4)/1e4;
-function pointAbs(nx,ny){send({t:"abs",x:r4(Math.min(1,Math.max(0,nx))),y:r4(Math.min(1,Math.max(0,ny)))})}
+let lastAbs=null;
+function pointAbs(nx,ny){nx=Math.min(1,Math.max(0,nx));ny=Math.min(1,Math.max(0,ny));
+  // dead zone: tiny tremors don't move the cursor at all
+  const dz=STEADY[+$("#steady").value].dz;
+  if(lastAbs&&Math.abs(nx-lastAbs.x)<dz&&Math.abs(ny-lastAbs.y)<dz*pcW/pcH)return;
+  lastAbs={x:nx,y:ny};send({t:"abs",x:r4(nx),y:r4(ny)})}
 function pointRel(dx,dy){const g=+speedEl.value;send({t:"rel",dx:r4(dx*g),dy:r4(dy*g)})}
 function down(){isDown=true;send({t:"down"})}
 function up(){isDown=false;send({t:"up"})}
 function click(b="left"){send({t:"click",b});flash(b==="left"?"קליק":"קליק ימני")}
+function dbl(){send({t:"dbl"});flash("דאבל קליק")}
 function scroll(n){send({t:"scroll",n:r4(n)})}
 function key(k){send({t:"key",k});flash(k==="right"?"חץ ימינה":k==="left"?"חץ שמאלה":"מקש "+k)}
-function zoom(d){send({t:"zoom",n:d});flash(d>0?"זום פנימה":"זום החוצה")}
+function zoom(d){send({t:"zoom",n:d})}
 
 // ---------- camera ----------
-let wake=null;
-async function keepAwake(){try{wake=await navigator.wakeLock?.request("screen")}catch{}}
+async function keepAwake(){try{await navigator.wakeLock?.request("screen")}catch{}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&running)keepAwake()});
 async function start(){
   $("#stageMsg").hidden=false;$("#stageMsg").textContent="טוען את זיהוי הידיים… (בפעם הראשונה זה לוקח כמה שניות)";
@@ -156,11 +181,11 @@ async function start(){
     if(!landmarker){
       const {HandLandmarker,FilesetResolver}=await import(MP+"/vision_bundle.mjs");
       const fs=await FilesetResolver.forVisionTasks(MP+"/wasm");
-      const opts={baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:"GPU"},runningMode:"VIDEO",numHands:2,minHandDetectionConfidence:.6,minTrackingConfidence:.5};
+      const opts={baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:"GPU"},runningMode:"VIDEO",numHands:2,minHandDetectionConfidence:.6,minHandPresenceConfidence:.6,minTrackingConfidence:.6};
       try{landmarker=await HandLandmarker.createFromOptions(fs,opts)}catch{opts.baseOptions.delegate="CPU";landmarker=await HandLandmarker.createFromOptions(fs,opts)}
     }
     if(video.srcObject)video.srcObject.getTracks().forEach(t=>t.stop());
-    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:$("#camSel").value,width:{ideal:640},height:{ideal:480}},audio:false});
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:$("#camSel").value,width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}},audio:false});
     video.srcObject=stream;await video.play();
     if(video.videoWidth&&video.videoHeight)$("#stage").style.aspectRatio=video.videoWidth+"/"+video.videoHeight;
     $("#stageMsg").hidden=true;$("#startBtn").textContent="הפעל מחדש";
@@ -175,76 +200,121 @@ async function start(){
 }
 $("#startBtn").onclick=start;
 $("#camSel").onchange=()=>{$("#mirror").checked=$("#camSel").value==="user";if(video.srcObject)start()};
-document.querySelectorAll("#modes button").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;S.prev=null;
+document.querySelectorAll("#modes button").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;S.prev=null;lastAbs=null;
   document.querySelectorAll("#modes button").forEach(x=>x.classList.toggle("sel",x===b))});
 
 // ---------- geometry ----------
 const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function norm(p){let x=p.x,y=p.y;if($("#mirror").checked)x=1-x;if($("#flipY").checked)y=1-y;return{x,y,z:p.z}}
-function fingers(L){const w=L[0];const ext=(tip,pip)=>D(L[tip],w)>D(L[pip],w)*1.12;
+function extended(L){const w=L[0];const ext=(tip,pip)=>D(L[tip],w)>D(L[pip],w)*1.12;
   return{index:ext(8,6),middle:ext(12,10),ring:ext(16,14),pinky:ext(20,18)}}
+// The frame on the camera image that stands for the PC screen (same shape as the screen).
+function frame(){const vw=video.videoWidth||640,vh=video.videoHeight||480,s=+$("#frame").value;
+  let fw=s,fh=s*(vw/vh)*(pcH/pcW);if(fh>s){fh=s;fw=s*(vh/vw)*(pcW/pcH)}
+  return{x:(1-fw)/2,y:(1-fh)/2-.04,w:fw,h:fh}}
+const toScreen=(p,F)=>({x:(p.x-F.x)/F.w,y:(p.y-F.y)/F.h});
+// pointer point: halfway between the index knuckle and fingertip (steadier than the tip alone)
+const ptrOf=L=>{const a=norm(L[8]),b=norm(L[5]);return{x:a.x*.5+b.x*.5,y:a.y*.5+b.y*.5}};
 
-// ---------- gesture state machine (same rules as the laptop page) ----------
-const S={pinch:false,pinchT:0,dragging:false,rpinch:false,scrollY:null,swipe:[],swipeCool:0,zoomD:null,frozenUntil:0,prev:null};
-const PIN_ON=.28,PIN_OFF=.42;
-function reset(){S.prev=null;S.scrollY=null;S.zoomD=null;if(S.dragging){up();S.dragging=false}S.pinch=false;S.rpinch=false;fx.reset();fy.reset()}
+// Which finger touches the thumb? Distance from thumb tip to each fingertip, relative to hand size.
+const TIPS={index:8,middle:12,ring:16,pinky:20};
+const ON=.26,OFF=.40;
+function touching(L){const sc=D(L[0],L[9]);const d={};for(const f in TIPS)d[f]=D(L[4],L[TIPS[f]])/sc;
+  const order=Object.keys(d).sort((a,b)=>d[a]-d[b]);return{d,best:order[0],gap:d[order[1]]-d[order[0]]}}
+
+// ---------- gesture state machine ----------
+const S={contact:null,cand:null,candN:0,contactT:0,dragging:false,scrollY:null,swipe:[],swipeCool:0,two:null,frozenUntil:0,prev:null,ptrHand:null};
+function release(){
+  if(S.contact==="index"&&S.dragging){up();S.dragging=false}
+  S.contact=null;S.cand=null;S.candN=0;S.scrollY=null}
+function reset(){release();if(S.two){send({t:"two",end:1});S.two=null}S.prev=null;fx.reset();fy.reset()}
+// keep following the same hand when two are visible (the model's order can swap)
+function pickHand(hands){if(hands.length===1)return hands[0];
+  if(!S.ptrHand)return hands[0];return hands.reduce((a,b)=>D(a[0],S.ptrHand)<=D(b[0],S.ptrHand)?a:b)}
 function handle(hands,t){
   if($("#pause").checked){reset();return "⏸ מושהה"}
   if(!hands.length){reset();return "לא רואה יד"}
+  const F=frame();
+  // two hands, both pinching (thumb+index): grab and stretch
   if(hands.length===2){
-    const p=hands.map(L=>D(L[4],L[8])/D(L[0],L[9])<PIN_ON);
-    if(p[0]&&p[1]){const d=D(hands[0][8],hands[1][8]);if(S.zoomD!==null){const dd=d-S.zoomD;if(Math.abs(dd)>.04){zoom(dd>0?1:-1);S.zoomD=d}}else S.zoomD=d;return "🙌 זום"}
-    S.zoomD=null;
+    const pin=hands.map(L=>D(L[4],L[8])/D(L[0],L[9])<ON+.04);
+    if(pin[0]&&pin[1]){
+      const pts=hands.map(L=>{const a=norm(L[4]),b=norm(L[8]);return toScreen({x:(a.x+b.x)/2,y:(a.y+b.y)/2},F)});
+      if(S.contact)release();
+      const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+      if(!S.two)S.two={d0:d,zd:d};
+      if(Math.abs(d-S.two.zd)>.08){zoom(d>S.two.zd?1:-1);S.two.zd=d}
+      send({t:"two",a:[r4(pts[0].x),r4(pts[0].y)],b:[r4(pts[1].x),r4(pts[1].y)]});
+      S.prev=null;return "🙌 תופס ומותח"}
+    if(S.two&&!(pin[0]||pin[1])){send({t:"two",end:1});S.two=null}
+    else if(S.two)return "🙌 תופס ומותח";
   }
-  const L=hands[0],f=fingers(L),scale=D(L[0],L[9]);
-  const pr=D(L[4],L[8])/scale,rr=D(L[4],L[12])/scale;
+  const L=pickHand(hands);S.ptrHand=L[0];
+  const f=extended(L),tc=touching(L);
   const tip=norm(L[8]);
-  if(!f.index&&!f.middle&&!f.ring&&!f.pinky&&pr>PIN_OFF){S.prev=null;fx.reset();fy.reset();return "✊ עצירה"}
-  if(f.index&&f.middle&&f.ring&&f.pinky&&pr>.6){
+  // fist = freeze
+  if(!f.index&&!f.middle&&!f.ring&&!f.pinky&&tc.d.index>OFF){release();S.prev=null;fx.reset();fy.reset();return "✊ עצירה"}
+  // open palm swipe
+  if(f.index&&f.middle&&f.ring&&f.pinky&&tc.d.index>.6){
     const c=norm(L[9]);S.swipe.push({x:c.x,t});S.swipe=S.swipe.filter(s=>t-s.t<250);
     if(S.swipe.length>3&&t>S.swipeCool){const dx=c.x-S.swipe[0].x;if(Math.abs(dx)>.18){key(dx>0?"right":"left");S.swipeCool=t+900;S.swipe=[]}}
   }else S.swipe=[];
-  if(f.index&&f.middle&&!f.ring&&!f.pinky&&pr>PIN_OFF&&rr>PIN_OFF){
-    const y=(norm(L[8]).y+norm(L[12]).y)/2;
-    if(S.scrollY!==null){const dy=y-S.scrollY;if(Math.abs(dy)>.004)scroll(dy*-60)}S.scrollY=y;S.prev=null;return "✌️ גלילה"
+
+  // finger contacts, debounced over 2 frames; a clear winner is needed so neighbours don't misfire
+  if(S.contact){
+    if(tc.d[S.contact]>OFF){ // released
+      const c=S.contact,held=t-S.contactT;release();
+      if(c==="index"&&held<450)click("left");
+      S.frozenUntil=t+120;
+    }
+  }else{
+    const cand=(tc.d[tc.best]<ON&&tc.gap>.07)?tc.best:null;
+    if(cand&&cand===S.cand)S.candN++;else{S.cand=cand;S.candN=cand?1:0}
+    if(cand&&S.candN>=2){S.contact=cand;S.contactT=t;S.frozenUntil=t+150;
+      if(cand==="middle")dbl();else if(cand==="ring")click("right");else if(cand==="pinky"){S.scrollY=norm(L[0]).y;flash("גלילה")}}
   }
-  S.scrollY=null;
-  if(rr<PIN_ON&&rr<pr*.7&&!S.pinch){if(!S.rpinch){S.rpinch=true;click("right")}}else if(rr>PIN_OFF)S.rpinch=false;
-  if(!S.pinch&&!S.rpinch&&pr<PIN_ON&&pr<rr){S.pinch=true;S.pinchT=t;S.frozenUntil=t+140}
-  else if(S.pinch&&pr>PIN_OFF){S.pinch=false;if(S.dragging){up();S.dragging=false}else if(t-S.pinchT<450)click("left")}
-  if(S.pinch&&!S.dragging&&t-S.pinchT>450){S.dragging=true;down()}
-  const k=norm(L[5]);const px=fx.f(tip.x*.6+k.x*.4,t),py=fy.f(tip.y*.6+k.y*.4,t);
-  if(t<S.frozenUntil)return "🤏 צביטה";
-  if(mode==="screen"){const m=.18;pointAbs((px-m)/(1-2*m),(py-m)/(1-2*m))}
-  else{if(S.prev){const dx=px-S.prev.x,dy=py-S.prev.y;if(Math.hypot(dx,dy)>.0015)pointRel(dx,dy)}S.prev={x:px,y:py}}
-  return S.dragging?"🤏 גרירה":S.pinch?"🤏 צביטה":"☝️ מצביע"
+  if(S.contact==="index"&&!S.dragging&&t-S.contactT>450){S.dragging=true;down()}
+  if(S.contact==="pinky"){const y=norm(L[0]).y,dy=y-S.scrollY;if(Math.abs(dy)>.01){scroll(-dy*25);S.scrollY=y}S.prev=null;return "גלילה: הזיזו את היד למעלה או למטה"}
+
+  const p=ptrOf(L);const px=fx.f(p.x,t),py=fy.f(p.y,t);
+  const label=S.dragging?"🤏 גרירה":S.contact==="index"?"🤏 קליק":S.contact==="middle"?"דאבל קליק":S.contact==="ring"?"קליק ימני":"☝️ מצביע";
+  if(t<S.frozenUntil&&!S.dragging)return label;
+  if(mode==="screen"){const s=toScreen({x:px,y:py},F);pointAbs(s.x,s.y)}
+  else{if(S.prev){const dx=px-S.prev.x,dy=py-S.prev.y;if(Math.hypot(dx,dy)>STEADY[+$("#steady").value].dz*.6)pointRel(dx,dy)}S.prev={x:px,y:py}}
+  return label;
 }
 
 // ---------- drawing ----------
 const BONES=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const FCOL={index:"#22c55e",middle:"#3b82f6",ring:"#f97316",pinky:"#a855f7"};
 function draw(hands){
   const W=cv.width=cv.clientWidth*devicePixelRatio,H=cv.height=cv.clientHeight*devicePixelRatio;
   ctx.clearRect(0,0,W,H);
   ctx.save();if($("#mirror").checked){ctx.translate(W,0);ctx.scale(-1,1)}if($("#flipY").checked){ctx.translate(0,H);ctx.scale(1,-1)}
   if(video.readyState>=2)ctx.drawImage(video,0,0,W,H);ctx.restore();
   const P=p=>{const n=norm(p);return[n.x*W,n.y*H]};
-  if(mode==="screen"){const m=.18;ctx.strokeStyle="rgba(255,255,255,.6)";ctx.setLineDash([10,8]);ctx.lineWidth=2*devicePixelRatio;ctx.strokeRect(m*W,m*H,(1-2*m)*W,(1-2*m)*H);ctx.setLineDash([])}
+  if(mode==="screen"){const F=frame();ctx.strokeStyle="rgba(255,255,255,.85)";ctx.setLineDash([12,8]);ctx.lineWidth=3*devicePixelRatio;
+    ctx.strokeRect(F.x*W,F.y*H,F.w*W,F.h*H);ctx.setLineDash([]);
+    ctx.fillStyle="rgba(255,255,255,.85)";ctx.font=`600 ${13*devicePixelRatio}px Heebo,sans-serif`;ctx.fillText("מסך המחשב",F.x*W+6*devicePixelRatio,F.y*H-6*devicePixelRatio)}
   for(const L of hands){ctx.strokeStyle="rgba(52,211,166,.95)";ctx.lineWidth=3*devicePixelRatio;
     for(const[a,b]of BONES){const[x1,y1]=P(L[a]),[x2,y2]=P(L[b]);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
-    for(const i of[4,8,12]){const[x,y]=P(L[i]);ctx.fillStyle=i===8?"#ff4d6d":"#fff";ctx.beginPath();ctx.arc(x,y,(i===8?9:5)*devicePixelRatio,0,7);ctx.fill()}}
+    for(const f in TIPS){const[x,y]=P(L[TIPS[f]]);ctx.fillStyle=FCOL[f];ctx.beginPath();ctx.arc(x,y,6*devicePixelRatio,0,7);ctx.fill()}
+    const[x,y]=P(L[4]);ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(x,y,6*devicePixelRatio,0,7);ctx.fill()}
   if(performance.now()-flashT<700){ctx.fillStyle="rgba(15,138,108,.92)";ctx.font=`800 ${26*devicePixelRatio}px Heebo,sans-serif`;ctx.textAlign="center";ctx.fillText(flashTxt,W/2,44*devicePixelRatio);ctx.textAlign="start"}
 }
 
-// ---------- preview for the PC (about 12 times a second) ----------
+// ---------- hands for the PC overlay, in screen coordinates (about 25 times a second) ----------
 let lastPrev=0,hadHand=true;
 function preview(hands,status,t){
-  if(t-lastPrev<80)return;lastPrev=t;
+  if(t-lastPrev<40)return;lastPrev=t;
   if(!hands.length&&!hadHand)return;hadHand=hands.length>0;
-  const p=hands.map(L=>{const a=[];for(const q of L){const n=norm(q);a.push(Math.round(n.x*1e3)/1e3,Math.round(n.y*1e3)/1e3)}return a});
-  send({t:"hand",p,s:status});
+  const F=frame(),ph=hands.length?pickHand(hands):null;
+  const p=hands.map(L=>{const a=[];for(const q of L){const s=toScreen(norm(q),F);a.push(Math.round(s.x*1e3)/1e3,Math.round(s.y*1e3)/1e3)}return a});
+  const ptr=ph?toScreen(ptrOf(ph),F):null;
+  send({t:"hand",p,s:status,m:mode,c:S.contact,i:ph?hands.indexOf(ph):-1,ptr:ptr&&[r4(ptr.x),r4(ptr.y)]});
 }
 
-window.__ph={handle,preview,setMode:m=>{mode=m},get connected(){return !!(conn&&conn.open)}}; // for tests
+window.__ph={handle,preview,setMode:m=>{mode=m;lastAbs=null},frame,get connected(){return !!(conn&&conn.open)},get pc(){return[pcW,pcH]}}; // for tests
 let lastVT=-1;
 function loop(){
   const t=performance.now();
