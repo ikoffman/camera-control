@@ -1,0 +1,225 @@
+<title>שליטה דרך מצלמה</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Rubik:wght@500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column, a compare grid for the four options, a phase track at the end. Visual idea: camera viewfinder corner marks. */
+:root{
+  --bg:#f5f7f6; --surface:#ffffff; --fg:#17201d; --muted:#5b6964; --line:#d9e1de;
+  --accent:#0f7a5c; --accent-soft:#e1f1eb; --warn:#a35a00; --warn-soft:#fbefdd;
+  --display:"Rubik","Heebo",system-ui,sans-serif; --body:"Heebo",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1513; --surface:#161e1b; --fg:#e6eeeb; --muted:#97a6a0; --line:#2a3632;
+  --accent:#4cc79d; --accent-soft:#16312a; --warn:#f0a94a; --warn-soft:#33260f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1513; --surface:#161e1b; --fg:#e6eeeb; --muted:#97a6a0; --line:#2a3632;
+  --accent:#4cc79d; --accent-soft:#16312a; --warn:#f0a94a; --warn-soft:#33260f; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.65;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 64px}
+main{max-width:880px;margin:0 auto;display:flex;flex-direction:column;gap:48px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.25;margin:0}
+h1{font-size:2.4rem;font-weight:700}
+h2{font-size:1.55rem}
+h3{font-size:1.15rem}
+p{margin:0;max-width:68ch}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.eyebrow{font-family:var(--mono);font-size:.78rem;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+section{display:flex;flex-direction:column;gap:16px}
+.hero{display:flex;flex-direction:column;gap:14px;position:relative;padding:28px 28px 24px}
+.hero::before,.hero::after{content:"";position:absolute;width:28px;height:28px;border:2px solid var(--accent)}
+.hero::before{top:0;right:0;border-left:none;border-bottom:none}
+.hero::after{bottom:0;left:0;border-right:none;border-top:none}
+.lead{font-size:1.12rem;color:var(--fg)}
+.key{background:var(--accent-soft);border-radius:10px;padding:18px 20px;display:flex;flex-direction:column;gap:8px}
+.key strong{font-family:var(--display)}
+ul,ol{margin:0;padding-inline-start:1.3em;display:flex;flex-direction:column;gap:6px;max-width:70ch}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:18px}
+.opt{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.opt header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tag{font-family:var(--mono);font-size:.75rem;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.easy{background:var(--accent-soft);color:var(--accent)}
+.mid{background:var(--warn-soft);color:var(--warn)}
+.hard{background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn)}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px}
+dt{font-weight:700;color:var(--muted);font-size:.9rem}
+dd{margin:0;min-width:0}
+.first{border-top:1px dashed var(--line);padding-top:10px;font-size:.95rem}
+.first b{color:var(--accent)}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:620px;font-size:.93rem}
+th,td{padding:10px 12px;text-align:start;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--display);font-weight:500;color:var(--muted)}
+tr:last-child td{border-bottom:none}
+code,.mono{font-family:var(--mono);font-size:.86em}
+pre{font-family:var(--mono);font-size:.85rem;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;direction:ltr;text-align:left;margin:0;line-height:1.5}
+.phases{display:flex;flex-direction:column;gap:0;border-inline-start:2px solid var(--line);margin-inline-start:8px}
+.phase{position:relative;padding:4px 22px 20px;display:flex;flex-direction:column;gap:4px}
+.phase::before{content:"";position:absolute;inset-inline-start:-8px;top:10px;width:14px;height:14px;border-radius:50%;background:var(--bg);border:2px solid var(--accent)}
+.phase.done::before{background:var(--accent)}
+.phase .when{font-family:var(--mono);font-size:.78rem;color:var(--muted)}
+.diagram{overflow-x:auto}
+.diagram svg{display:block;min-width:620px;width:100%;height:auto}
+.src{font-size:.9rem;color:var(--muted)}
+.src ul{gap:3px}
+</style>
+
+<main dir="rtl" lang="he">
+
+<header class="hero">
+  <span class="eyebrow">מחקר לילה · 30 בנובמבר 2026</span>
+  <h1>שליטה במחשב דרך מצלמה</h1>
+  <p class="lead">איך הופכים מצלמה של טלפון, טאבלט או לפטופ לעכבר, למקלדת ולמסך טאץ' מרחוק. מה כבר קיים בקוד פתוח, ארבע דרכים לבנות את זה, ומאיפה הכי נכון להתחיל.</p>
+</header>
+
+<section>
+  <div class="key">
+    <strong>השורה התחתונה</strong>
+    <p>כל הרעיון הזה עומד על אבן אחת שכבר קיימת ובחינם: <b>MediaPipe Hand Landmarker</b> של גוגל. הוא מזהה 21 נקודות על כל יד, בזמן אמת, גם בדפדפן של טלפון וגם בפייתון על המחשב. כמעט כל פרויקט "עכבר וירטואלי" ב-GitHub בנוי עליו. החלק הקל הוא לזהות את היד. החלקים הקשים הם שניים: לדעת מתי האצבע <i>באמת נוגעת</i> בשולחן, ולהעביר את הפקודה למחשב בלי השהיה.</p>
+    <p>ההמלצה: להתחיל במצלמת הלפטופ (ערב אחד), ומיד אחר כך לעבור לטלפון ישן ששולח פקודות למחשב דרך הרשת הביתית. הכול בחינם, בלי חשבונות בתשלום.</p>
+  </div>
+</section>
+
+<section>
+  <span class="eyebrow">איך זה עובד</span>
+  <h2>שלושה חלקים בכל מערכת</h2>
+  <div class="diagram">
+  <svg viewBox="0 0 760 170" role="img" aria-label="מצלמה, זיהוי יד ותנועה, ופקודה למחשב">
+    <g font-family="Heebo, sans-serif" font-size="15" text-anchor="middle">
+      <rect x="560" y="30" width="180" height="90" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="650" y="65" fill="var(--fg)" font-weight="700">1. העין</text>
+      <text x="650" y="90" fill="var(--muted)" font-size="13">מצלמת לפטופ / טלפון / טאבלט</text>
+      <rect x="290" y="30" width="180" height="90" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="380" y="65" fill="var(--fg)" font-weight="700">2. המוח</text>
+      <text x="380" y="90" fill="var(--muted)" font-size="13">MediaPipe: יד, אצבע, תנועה</text>
+      <rect x="20" y="30" width="180" height="90" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>
+      <text x="110" y="65" fill="var(--fg)" font-weight="700">3. הידיים של המחשב</text>
+      <text x="110" y="90" fill="var(--muted)" font-size="13">הזזת עכבר, קליק, גלילה, מקש</text>
+      <line x1="556" y1="75" x2="476" y2="75" stroke="var(--accent)" stroke-width="2"/>
+      <polygon points="476,69 466,75 476,81" fill="var(--accent)"/>
+      <line x1="286" y1="75" x2="206" y2="75" stroke="var(--accent)" stroke-width="2"/>
+      <polygon points="206,69 196,75 206,81" fill="var(--accent)"/>
+      <text x="516" y="150" fill="var(--muted)" font-size="13">וידאו או נקודות</text>
+      <text x="246" y="150" fill="var(--muted)" font-size="13">Wi-Fi / Bluetooth / מקומי</text>
+    </g>
+  </svg>
+  </div>
+  <p>ההחלטה הגדולה היא <b>איפה רץ המוח</b>. אם הוא רץ על המחשב, הטלפון הוא רק מצלמה (DroidCam או Iriun, חינם). אם הוא רץ על הטלפון עצמו, בדף דפדפן, הטלפון שולח למחשב רק "זוז 5 פיקסלים שמאלה" וזה הרבה יותר קל ומהיר. ואם הטלפון גם מתחבר כעכבר Bluetooth, לא צריך להתקין שום דבר על המחשב בכלל.</p>
+</section>
+
+<section>
+  <span class="eyebrow">ארבע האופציות שביקשת</span>
+  <h2>מה אפשר לבנות</h2>
+  <div class="opts">
+
+    <article class="opt">
+      <header><h3>א. מצלמת הלפטופ כעכבר באוויר</h3><span class="tag easy">קל · ערב אחד</span></header>
+      <dl>
+        <dt>איך</dt><dd>המצלמה מעל המסך רואה את היד. קצה האצבע המורה מזיז את הסמן, צביטה של אגודל ואצבע היא קליק, שתי אצבעות למעלה ולמטה זו גלילה.</dd>
+        <dt>קיים</dt><dd><a href="https://github.com/Kazuhito00/simple-virtual-mouse-using-mediapipe">simple-virtual-mouse</a>, <a href="https://pypi.org/project/hamoco/">hamoco</a> (מותקן ב-pip), <a href="https://github.com/xn-coder/Hand-Tracking-Mouse">Hand-Tracking-Mouse</a>, ו-<a href="https://xip.cs.ucl.ac.uk/product/UCL-MotionInput-3-noncommercial-use">UCL MotionInput 3</a> שהוא תוכנה מוכנה ל-Windows, חינם לשימוש אישי.</dd>
+        <dt>חולשה</dt><dd>יד באוויר מתעייפת אחרי כמה דקות, והסמן רועד. צריך החלקה (סינון) ו"אזור שליטה" קטן מהפריים.</dd>
+      </dl>
+      <p class="first"><b>צעד ראשון:</b> להוריד את MotionInput ולהרגיש את החוויה, ובמקביל להריץ את הסקריפט שכתבתי (פרטים בהמשך).</p>
+    </article>
+
+    <article class="opt">
+      <header><h3>ב. טלפון ישן מעל השולחן, משטח עבודה מצויר</h3><span class="tag hard">הכי מעניין · הכי קשה</span></header>
+      <dl>
+        <dt>איך</dt><dd>טלפון על מעמד, מצלמה כלפי מטה. מסמנים 4 פינות על השולחן (או דף A4 מודפס), המערכת מיישרת את התמונה, ואז "מציירים" אזורים: עיגול שהוא משטח עכבר, ריבועים שהם כפתורים (העתק, הדבק, קדימה, אחורה), פס שהוא גלילה.</dd>
+        <dt>האתגר</dt><dd>מצלמה מלמעלה לא יודעת אם האצבע נוגעת או מרחפת סנטימטר מעל. שלושה פתרונות: צביטה במקום נגיעה (הכי פשוט), מצלמה בזווית צד שרואה את הצל והמגע, או מודל שאומן על זה (<a href="https://arxiv.org/pdf/2304.04687">מאמר: זיהוי נגיעות על שולחן עמוס</a>).</dd>
+        <dt>קיים</dt><dd><a href="https://www.github.com/robbeofficial/KinectTouch">KinectTouch</a> (עם חיישן עומק), <a href="https://homes.cs.washington.edu/~zchuning/blog/2019-05-09-interactive-projector-system">מערכת מקרן אינטראקטיבית</a>, <a href="https://course.ece.cmu.edu/~ece549/spring17/team18/website">פרויקט CMU</a>. אין משהו מוכן שעושה בדיוק את זה עם טלפון, וזה הפער שאפשר למלא.</dd>
+      </dl>
+      <p class="first"><b>צעד ראשון:</b> דף A4 עם 4 סימני פינה מודפסים, ועליו 3 כפתורים ועיגול. כפתור "נלחץ" כשהאצבע עומדת עליו חצי שנייה.</p>
+    </article>
+
+    <article class="opt">
+      <header><h3>ג. מסך צף מעל הכול</h3><span class="tag mid">בינוני</span></header>
+      <dl>
+        <dt>איך</dt><dd>חלון שקוף שתמיד למעלה במחשב, מראה איפה היד שלך ואילו כפתורים וירטואליים יש. אתה רואה את המסך הרגיל ומעליו שכבה של שליטה. אותו רעיון בטלפון עצמו: האפליקציה רואה את היד דרך המצלמה ומפעילה את הטלפון.</dd>
+        <dt>קיים</dt><dd>בטלפון: Camera Switches של גוגל (מובנה באנדרואיד, שליטה בפנים). במחשב: <a href="https://www.gigazine.net/gsc_news/en/20241124-selfmade-apple-vision-pro-interface">ניסוי Vision Pro ב-Windows</a>, <a href="https://github.com/petehsu/LyraPointer">LyraPointer</a>.</dd>
+        <dt>חולשה</dt><dd>שליטה בטלפון עצמו דורשת אפליקציית אנדרואיד עם הרשאת נגישות. זה כבר פיתוח אפליקציה.</dd>
+      </dl>
+      <p class="first"><b>צעד ראשון:</b> להוסיף לסקריפט של אופציה א' חלון שקוף שמראה את הסמן וכפתורים.</p>
+    </article>
+
+    <article class="opt">
+      <header><h3>ד. ידיים ממרחק, בסגנון טוני סטארק</h3><span class="tag mid">בינוני</span></header>
+      <dl>
+        <dt>איך</dt><dd>עומדים 1.5 עד 3 מטר מהמסך או מהטלוויזיה. יד פתוחה מזיזה, אגרוף תופס, שתי ידיים מתרחקות זה זום, סיבוב של שתיהן זה סיבוב. החלקה ימינה זה שקף הבא.</dd>
+        <dt>קיים</dt><dd>MediaPipe מזהה עד מרחק של כ-3 מטר במצלמה רגילה. <a href="https://developers.google.com/edge/mediapipe/solutions/vision/gesture_recognizer/web_js">Gesture Recognizer</a> מזהה 7 מחוות מוכנות. מוצרים: <a href="https://futurifind.itch.io/gestureos">GestureOS</a>, <a href="https://store.steampowered.com/app/2588630/Virtual_Touch_Screen_2/">Virtual Touch Screen 2</a> (בתשלום, רק להשראה).</dd>
+        <dt>חולשה</dt><dd>מחוות לא מכוונות. צריך "מחוות הפעלה" (למשל יד פתוחה שנייה אחת) לפני שהמערכת מקשיבה.</dd>
+      </dl>
+      <p class="first"><b>צעד ראשון:</b> מצגת שמתקדמת בהחלקת יד, זו ההדגמה הכי מרשימה עם הכי מעט קוד.</p>
+    </article>
+
+  </div>
+  <p class="src">בונוס: <a href="https://github.com/priestd09/sistine">Sistine</a> הפך מסך MacBook למסך מגע עם מראה קטנה מול מצלמת הלפטופ, שמראה את המסך מזווית. רעיון חכם לגרסה עתידית, דורש פריט פיזי זול.</p>
+</section>
+
+<section>
+  <span class="eyebrow">החיבור למחשב</span>
+  <h2>שלוש דרכים להעביר את הפקודה</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>דרך</th><th>מה מתקינים</th><th>יתרון</th><th>חיסרון</th></tr></thead>
+    <tbody>
+      <tr><td><b>טלפון כמצלמת רשת</b><br><span class="mono">DroidCam / Iriun</span></td><td>אפליקציה בטלפון ובמחשב (חינם)</td><td>הכי מהיר לנסות, הקוד רק במחשב</td><td>וידאו ברשת = השהיה, המחשב עובד קשה</td></tr>
+      <tr><td><b>דף בטלפון + סוכן במחשב</b><br><span class="mono">WebSocket ב-Wi-Fi</span></td><td>כלום בטלפון (דפדפן). סקריפט קטן במחשב</td><td>שולחים רק נקודות, מהיר מאוד. עובד עם כל טלפון וטאבלט</td><td>שני המכשירים באותה רשת</td></tr>
+      <tr><td><b>טלפון כעכבר Bluetooth</b><br><span class="mono">BluetoothHidDevice</span></td><td>אפליקציה בטלפון בלבד</td><td>המחשב חושב שזה עכבר רגיל. בלי התקנה, עובד גם על טלוויזיה ואייפד</td><td>צריך לבנות אפליקציית אנדרואיד. אנדרואיד 9 ומעלה</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>לדרך השלישית יש בסיס בקוד פתוח: <a href="https://f-droid.org/en/packages/io.github.jqssun.btremote/">BT Remote</a> ו-<a href="https://f-droid.org/en/packages/dev.arnv.bluke/">Bluke</a> הופכים טלפון לעכבר ומקלדת Bluetooth בלי root. <a href="https://www.github.com/Arian04/android-hid-client">android-hid-client</a> עושה את זה דרך USB אבל דורש root. אף אחד מהם לא מחובר למצלמה. החיבור של <b>מצלמה + Bluetooth HID</b> באפליקציה אחת הוא בדיוק המוצר שאתה מתאר, ולא מצאתי מישהו שעשה אותו טוב.</p>
+</section>
+
+<section>
+  <span class="eyebrow">איך עובדים בפרויקט</span>
+  <h2>שלבים</h2>
+  <div class="phases">
+    <div class="phase done"><span class="when">שלב 0 · הלילה</span><h3>מחקר ומפה</h3><p>העמוד הזה, וסקריפט ראשון מוכן להרצה.</p></div>
+    <div class="phase"><span class="when">שלב 1 · ערב אחד</span><h3>עכבר באוויר מהלפטופ</h3><p>פייתון + MediaPipe + pyautogui. הזזה, קליק בצביטה, גלילה. כאן לומדים כמה החלקה צריך ואילו מחוות נוחות.</p></div>
+    <div class="phase"><span class="when">שלב 2 · סוף שבוע</span><h3>הטלפון הישן כעין</h3><p>דף אינטרנט שרץ בדפדפן של הטלפון, מזהה יד, ושולח למחשב ב-Wi-Fi. אותו סוכן במחשב משלב 1 מקבל את הפקודות.</p></div>
+    <div class="phase"><span class="when">שלב 3</span><h3>משטח מצויר על השולחן</h3><p>כיול 4 פינות, אזורים מצוירים (עיגול עכבר, כפתורים, פס גלילה), וקובץ הגדרות שבו מחליטים מה כל כפתור עושה.</p></div>
+    <div class="phase"><span class="when">שלב 4</span><h3>מחוות טוני סטארק</h3><p>שתי ידיים, זום, סיבוב, החלקות, ממרחק של כמה מטרים. מצגות ותוכנות עיצוב.</p></div>
+    <div class="phase"><span class="when">שלב 5</span><h3>אפליקציה עצמאית עם Bluetooth</h3><p>הטלפון מתחבר כעכבר ומקלדת אמיתיים. בלי שום התקנה במחשב.</p></div>
+  </div>
+  <h3>מבנה תיקיות מוצע</h3>
+<pre>camera-control/
+├── agent/          # סוכן במחשב: מקבל פקודות ומזיז עכבר/מקלדת
+├── vision/         # זיהוי יד, החלקה, מחוות (משותף לכולם)
+├── web-eye/        # דף לטלפון/טאבלט: מצלמה + MediaPipe + WebSocket
+├── surface/        # כיול שולחן, אזורים מצוירים, קובץ הגדרות
+├── android-hid/    # שלב 5: אפליקציה עם Bluetooth
+├── experiments/    # ניסויים קטנים, כל אחד בתיקייה משלו
+└── docs/           # מחקר, החלטות, יומן ניסויים</pre>
+</section>
+
+<section>
+  <span class="eyebrow">החלטה בשבילך</span>
+  <h2>כאן או ב-Koffman Lab?</h2>
+  <p>ההמלצה שלי: <b>להמשיך כאן בינתיים</b>, ולהעביר ל-Koffman Lab כשיש משהו שעובד (סוף שלב 2). הפרויקט הזה עוד בשלב ניסויים, ושיחה נפרדת שומרת על הרעש מחוץ למעבדה. מה שבאמת חשוב הוא שהקוד יישב ב-<b>מאגר GitHub</b> אחד בשם למשל <span class="mono">camera-control</span>, ואז לא משנה מאיזה פרויקט עובדים עליו. אני לא יכול ליצור מאגר בעצמי: אם תפתח אחד ריק ב-GitHub, אחבר אותו ואעלה את הקוד.</p>
+</section>
+
+<section>
+  <span class="eyebrow">מה כבר מחכה לך</span>
+  <h2>סקריפט ראשון להרצה</h2>
+  <p>כתבתי סקריפט פייתון של אופציה א' (עכבר באוויר מהמצלמה של הלפטופ): הזזת סמן עם האצבע המורה, קליק בצביטה, גלילה עם שתי אצבעות, והחלקה נגד רעד. הוא נמצא בקבצי הפרויקט בתיקייה <span class="mono">camera-control/experiments/01-air-mouse</span>. לא יכולתי לבדוק אותו עם מצלמה אמיתית מכאן, אז זו הבדיקה הראשונה שלך.</p>
+<pre>pip install mediapipe opencv-python pyautogui
+python air_mouse.py</pre>
+  <p>יציאה: מקש <span class="mono">q</span> בחלון המצלמה, או להזיז את העכבר האמיתי לפינה השמאלית העליונה של המסך.</p>
+</section>
+
+<section class="src">
+  <span class="eyebrow">מקורות</span>
+  <ul>
+    <li><a href="https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker/web_js">MediaPipe Hand Landmarker לדפדפן</a></li>
+    <li><a href="https://students.cs.ucl.ac.uk/software/MotionInput/v2/MotionInput.html">UCL MotionInput</a></li>
+    <li><a href="https://spectrum.ieee.org/any-surface-a-touchscreen">IEEE Spectrum: כל משטח כמסך מגע</a></li>
+    <li><a href="https://Www.Wikipedia.org/wiki/Omnitouch">OmniTouch (Microsoft Research)</a></li>
+    <li><a href="https://www.infoworld.com/article/2292523/microsoft-s-touchless-sdk-pulls-a-mouse-out-of-thin-air.html">Microsoft Touchless SDK</a></li>
+    <li><a href="https://alternativeto.net/software/droidcam">DroidCam וחלופות</a></li>
+    <li><a href="https://github.com/topics/handtrackingmodule">GitHub: handtrackingmodule</a></li>
+  </ul>
+</section>
+
+</main>
