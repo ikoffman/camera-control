@@ -23,27 +23,34 @@ jobs:
           Start-Process cmd.exe -ArgumentList '/c', 'tools\windows\camera-mouse.bat' -RedirectStandardOutput dry.log -RedirectStandardError dry.err -WindowStyle Hidden
           Start-Sleep 6
           Get-Content dry.log, dry.err -ErrorAction SilentlyContinue
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Send gestures from the allowed origin, and check a foreign origin is refused
         run: |
-          function Send-All([string]$origin, [string[]]$msgs) {
-            $ws = New-Object System.Net.WebSockets.ClientWebSocket
-            $ws.Options.SetRequestHeader("Origin", $origin)
-            $ws.ConnectAsync([Uri]"ws://localhost:8765/ws", [Threading.CancellationToken]::None).Wait()
-            foreach ($m in $msgs) {
-              $bytes = [Text.Encoding]::UTF8.GetBytes($m)
-              $ws.SendAsync((New-Object System.ArraySegment[byte] -ArgumentList (,$bytes)), 'Text', $true, [Threading.CancellationToken]::None).Wait()
-            }
-            Start-Sleep 1
-            $ws.CloseAsync('NormalClosure', 'bye', [Threading.CancellationToken]::None).Wait()
-          }
-          Send-All "https://ikoffman.github.io" @('{"t":"abs","x":0.5,"y":0.5}', '{"t":"dbl"}', '{"t":"click","b":"right"}', '{"t":"scroll","n":0.4}', '{"t":"key","k":"right"}')
-          $refused = $false
-          try { Send-All "https://evil.example" @('{"t":"click"}') } catch { $refused = $true; "foreign origin refused: $($_.Exception.InnerException.Message)" }
+          npm install --no-save --silent ws@8.18.0
+          @'
+          const WebSocket = require("ws");
+          const send = (origin, msgs) => new Promise((ok, bad) => {
+            const ws = new WebSocket("ws://localhost:8765/ws", { origin });
+            ws.on("open", () => { msgs.forEach(m => ws.send(JSON.stringify(m))); setTimeout(() => { ws.close(); ok("open"); }, 800); });
+            ws.on("unexpected-response", (req, res) => ok("refused " + res.statusCode));
+            ws.on("error", e => bad(e));
+          });
+          (async () => {
+            console.log("allowed:", await send("https://ikoffman.github.io",
+              [{t:"abs",x:.5,y:.5},{t:"dbl"},{t:"click",b:"right"},{t:"scroll",n:.4},{t:"key",k:"right"}]));
+            const r = await send("https://evil.example", [{t:"click",b:"evil"}]);
+            console.log("foreign:", r);
+            if (!r.startsWith("refused")) process.exit(1);
+          })().catch(e => { console.error(e); process.exit(1); });
+          '@ | Set-Content client.js
+          node client.js
+          if ($LASTEXITCODE -ne 0) { Get-Content dry.log; throw "client failed" }
           Start-Sleep 2
           $log = Get-Content dry.log -Raw; $log
-          if (-not $refused) { throw "foreign origin was accepted" }
           foreach ($want in @('"t":"abs"', '"t":"dbl"', '"t":"click"', '"t":"scroll"', '"t":"key"')) { if ($log -notmatch [regex]::Escape($want)) { throw "missing $want" } }
-          if ($log -match 'evil') { throw "foreign message reached the mouse" }
+          if ($log -match 'evil"') { throw "foreign message reached the mouse" }
           Get-Process powershell | Where-Object { $_.Id -ne $PID } | Stop-Process -Force
       - name: Real mouse move (informational)
         continue-on-error: true
@@ -51,11 +58,12 @@ jobs:
           Remove-Item Env:CAMERA_MOUSE_DRY -ErrorAction SilentlyContinue
           Start-Process cmd.exe -ArgumentList '/c', 'tools\windows\camera-mouse.bat' -RedirectStandardOutput real.log -WindowStyle Hidden
           Start-Sleep 6
-          $ws = New-Object System.Net.WebSockets.ClientWebSocket
-          $ws.Options.SetRequestHeader("Origin", "https://ikoffman.github.io")
-          $ws.ConnectAsync([Uri]"ws://localhost:8765/ws", [Threading.CancellationToken]::None).Wait()
-          $bytes = [Text.Encoding]::UTF8.GetBytes('{"t":"abs","x":0.25,"y":0.25}')
-          $ws.SendAsync((New-Object System.ArraySegment[byte] -ArgumentList (,$bytes)), 'Text', $true, [Threading.CancellationToken]::None).Wait()
+          @'
+          const WebSocket = require("ws");
+          const ws = new WebSocket("ws://localhost:8765/ws", { origin: "https://ikoffman.github.io" });
+          ws.on("open", () => { ws.send(JSON.stringify({t:"abs",x:.25,y:.25})); setTimeout(() => ws.close(), 800); });
+          '@ | Set-Content move.js
+          node move.js
           Start-Sleep 1
           Add-Type -AssemblyName System.Windows.Forms
           "cursor now: " + [System.Windows.Forms.Cursor]::Position + "  screen: " + [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
