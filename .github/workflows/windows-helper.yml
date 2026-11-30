@@ -50,7 +50,7 @@ jobs:
           foreach ($want in @('"t":"abs"', '"t":"dbl"', '"t":"click"', '"t":"scroll"', '"k":"right"', '"k":"zoomin"', '"k":"playpause"')) { if ($log -notmatch [regex]::Escape($want)) { throw "missing $want" } }
           if ($log -match 'evil"') { throw "foreign message reached the mouse" }
           Get-Process powershell | Where-Object { $_.Id -ne $PID } | Stop-Process -Force
-      - name: Real mouse moves and snaps onto a button
+      - name: Real mouse moves and snaps onto a button (informational, UI Automation is limited on hosted runners)
         continue-on-error: true
         run: |
           Remove-Item Env:CAMERA_MOUSE_DRY -ErrorAction SilentlyContinue
