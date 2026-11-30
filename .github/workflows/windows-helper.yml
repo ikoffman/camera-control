@@ -53,6 +53,7 @@ jobs:
       - name: Real mouse moves and snaps onto a button
         run: |
           Remove-Item Env:CAMERA_MOUSE_DRY -ErrorAction SilentlyContinue
+          $env:CAMERA_MOUSE_DEBUG = "1"
           # a window with one button at a known place
           @'
           Add-Type -AssemblyName System.Windows.Forms
@@ -65,7 +66,7 @@ jobs:
           [System.Windows.Forms.Application]::Run($f)
           '@ | Set-Content form.ps1
           Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'form.ps1'
-          Start-Process cmd.exe -ArgumentList '/c', 'tools\windows\camera-mouse.bat' -RedirectStandardOutput real.log -WindowStyle Hidden
+          Start-Process cmd.exe -ArgumentList '/c', 'tools\windows\camera-mouse.bat' -RedirectStandardOutput real.log -RedirectStandardError real.err -WindowStyle Hidden
           Start-Sleep 7
           $c = (Get-Content btn.txt).Split(','); $cx = [int]$c[0]; $cy = [int]$c[1]; "button centre: $cx,$cy"
           Add-Type -AssemblyName System.Windows.Forms
@@ -79,5 +80,5 @@ jobs:
           "@ | Set-Content move.js
           node move.js
           $pos = [System.Windows.Forms.Cursor]::Position; "cursor now: $($pos.X),$($pos.Y)"
-          Get-Content real.log
+          Get-Content real.log, real.err -ErrorAction SilentlyContinue
           if ([math]::Abs($pos.X - $cx) -gt 2 -or [math]::Abs($pos.Y - $cy) -gt 2) { throw "cursor did not snap to the button centre" }

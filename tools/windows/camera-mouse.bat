@@ -50,7 +50,7 @@ $script:snapChecked = $true
 $script:snapRaw = $null
 $Clickable = @('Button','Hyperlink','MenuItem','TabItem','ListItem','CheckBox','RadioButton','ComboBox','TreeItem','SplitButton')
 $Uia = $false
-try { Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase; $Uia = $true } catch { }
+try { Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase; $Uia = $true } catch { Write-Host "Snap to buttons is off (UI Automation not available)." }
 $script:scrollAcc = 0.0
 $script:isDown = $false
 
@@ -75,6 +75,7 @@ function Try-Snap {
     for ($i = 0; $el -and $i -lt 4; $i++) {
       $type = $el.Current.ControlType.ProgrammaticName -replace '^ControlType\.', ''
       $r = $el.Current.BoundingRectangle
+      if ($env:CAMERA_MOUSE_DEBUG) { Write-Host "snap: $type $r" }
       if ($Clickable -contains $type -and $r.Width -gt 0 -and $r.Width -le 420 -and $r.Height -le 200) {
         $cx = [int]($r.X + $r.Width / 2); $cy = [int]($r.Y + $r.Height / 2)
         if ([math]::Abs($cx - $p.X) -le 140 -and [math]::Abs($cy - $p.Y) -le 90) {
@@ -86,7 +87,7 @@ function Try-Snap {
       }
       $el = $walker.GetParent($el)
     }
-  } catch { }
+  } catch { Write-Host ("snap problem: " + $_.Exception.Message) }
 }
 
 function Do-Action($m) {
