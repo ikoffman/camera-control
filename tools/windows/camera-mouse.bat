@@ -127,6 +127,7 @@ Write-Host ""
 try {
   while ($listener.IsListening) {
     $ctx = Wait-Task ($listener.GetContextAsync())
+    try {
     $origin = $ctx.Request.Headers['Origin']
     if ($ctx.Request.IsWebSocketRequest -and $ctx.Request.Url.AbsolutePath -eq '/ws' -and (Origin-Ok $origin)) {
       Serve-Socket $ctx
@@ -137,6 +138,10 @@ try {
       $ctx.Response.ContentType = 'text/plain'
       $ctx.Response.OutputStream.Write($body, 0, $body.Length)
       $ctx.Response.Close()
+    }
+    } catch {
+      Write-Host ("Problem: " + $_.Exception.ToString())
+      try { $ctx.Response.Abort() } catch { }
     }
   }
 } finally {

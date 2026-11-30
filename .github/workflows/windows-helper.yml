@@ -44,7 +44,7 @@ jobs:
           })().catch(e => { console.error(e); process.exit(1); });
           '@ | Set-Content client.js
           node client.js
-          if ($LASTEXITCODE -ne 0) { Get-Content dry.log; throw "client failed" }
+          if ($LASTEXITCODE -ne 0) { Get-Content dry.log, dry.err -ErrorAction SilentlyContinue; throw "client failed" }
           Start-Sleep 2
           $log = Get-Content dry.log -Raw; $log
           foreach ($want in @('"t":"abs"', '"t":"dbl"', '"t":"click"', '"t":"scroll"', '"t":"key"')) { if ($log -notmatch [regex]::Escape($want)) { throw "missing $want" } }
