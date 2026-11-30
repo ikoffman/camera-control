@@ -20,10 +20,12 @@ import ipaddress
 import json
 import pathlib
 import platform
+import re
 import socket
 import ssl
 import sys
 
+ALLOWED_ORIGINS = {"https://ikoffman.github.io"}
 HERE = pathlib.Path(__file__).resolve().parent
 PAGE = HERE / "camera-mouse.html"
 
@@ -113,6 +115,8 @@ class Mouse:
             g.mouseDown()
         elif t == "up":
             g.mouseUp()
+        elif t == "dbl":
+            g.doubleClick()
         elif t == "click":
             g.click(button="right" if m.get("b") == "right" else "left")
         elif t == "scroll":
@@ -154,6 +158,15 @@ def main():
     def http(connection, request):
         path = request.path.split("?")[0]
         if path == "/ws":
+            # Only our own pages may drive the mouse, never some other website.
+            origin = request.headers.get("Origin", "")
+            host = request.headers.get("Host", "")
+            ok = (origin in ALLOWED_ORIGINS
+                  or re.fullmatch(r"https?://(localhost|127\.0\.0\.1)(:\d+)?", origin or "-")
+                  or origin.split("://", 1)[-1] == host)
+            if not ok:
+                print("נחסם חיבור מ:", origin)
+                return Response(403, "Forbidden", Headers([("Content-Length", "0")]), b"")
             return None  # continue to WebSocket handshake
         if path in ("/", "/index.html"):
             body = PAGE.read_bytes()
