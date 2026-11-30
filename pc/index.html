@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>טלפון כעכבר · מחשב</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;800&display=swap">
+<style>
+/* PC side: shows a QR, receives hand gestures from the phone, moves a cursor here
+   (and the real mouse too when bridge.py runs on this computer). */
+:root{
+  --bg:#eef2f1; --panel:#ffffff; --fg:#14201d; --muted:#5b6b67; --line:#d3dcda;
+  --accent:#0f8a6c; --accent-2:#e2f3ee; --warn:#c2410c; --hot:#ff4d6d;
+  --font:"Heebo",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1513;--panel:#15211e;--fg:#e4eeeb;--muted:#93a6a1;--line:#2a3a36;--accent:#34d3a6;--accent-2:#16352d;--warn:#fb923c;--hot:#ff6b85;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 var(--font);padding:14px 16px 28px}
+h1{font:800 24px/1.2 var(--font);margin:0}
+h2{font:600 17px/1.3 var(--font);margin:0 0 8px}
+.top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--muted)}
+.dot.on{background:var(--accent)} .dot.bad{background:var(--warn)} .dot.wait{background:#d4a017}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}
+button{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 14px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hint{font-size:14px;color:var(--muted)}
+
+/* pairing */
+.pair{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;align-items:center;max-width:860px;margin:0 auto 16px}
+@media (max-width:640px){.pair{grid-template-columns:1fr;justify-items:center}}
+.qr{background:#fff;padding:14px;border-radius:12px;line-height:0;width:max-content}
+.qr svg{width:260px;height:260px;display:block}
+.qr.wait svg{opacity:.15}
+ol.steps{margin:0;padding-inline-start:22px;font-size:18px}
+ol.steps li{margin:6px 0}
+.link{direction:ltr;text-align:left;font-size:13px;color:var(--muted);word-break:break-all;margin-top:10px}
+.code{font:600 22px/1 ui-monospace,monospace;letter-spacing:2px;direction:ltr;display:inline-block}
+
+/* connected strip */
+.live{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:center;margin-bottom:16px}
+@media (max-width:640px){.live{grid-template-columns:1fr}}
+.live canvas{width:200px;height:150px;background:#0d1513;border-radius:10px;display:block}
+.state{font-size:20px;font-weight:600;min-height:1.5em}
+
+/* playground */
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media (max-width:820px){.grid{grid-template-columns:1fr}}
+.play{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tile{height:84px;border-radius:12px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:18px;background:var(--bg);user-select:none;transition:transform .12s,background .12s}
+.tile.hover{border-color:var(--accent)}
+.tile.hit{background:var(--accent);color:#fff;transform:scale(.96)}
+.scrollbox{height:220px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:6px 12px}
+.scrollbox div{padding:4px 0;border-bottom:1px solid var(--line)}
+#pad{width:100%;height:220px;border:1px dashed var(--line);border-radius:12px;background:var(--bg);display:block;touch-action:none}
+.slide{height:220px;border-radius:12px;display:flex;align-items:center;justify-content:center;font:800 48px/1 var(--font);color:#fff;background:var(--accent);transition:background .2s}
+
+#cursor{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:4px solid var(--hot);pointer-events:none;z-index:99;display:none;box-shadow:0 0 0 3px rgba(255,255,255,.7)}
+#cursor.down{background:var(--hot);transform:scale(.7)}
+#flash{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;font:800 22px var(--font);padding:8px 22px;border-radius:999px;z-index:98;pointer-events:none;opacity:0;transition:opacity .2s}
+#flash.on{opacity:1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="cursor"></div>
+<div id="flash"></div>
+
+<div class="top">
+  <h1>הטלפון כעכבר</h1>
+  <div class="pills">
+    <span class="pill"><span class="dot" id="phoneDot"></span><span id="phoneTxt">מתכונן…</span></span>
+    <span class="pill" title="כשהתוכנה הקטנה (bridge.py) רצה במחשב הזה, הטלפון מזיז גם את העכבר האמיתי"><span class="dot" id="bridgeDot"></span><span id="bridgeTxt">עכבר אמיתי: לא פעיל</span></span>
+    <button id="fsBtn">מסך מלא</button>
+  </div>
+</div>
+
+<section class="card pair" id="pair">
+  <div class="qr wait" id="qr"></div>
+  <div>
+    <h2>מחברים את הטלפון</h2>
+    <ol class="steps">
+      <li>פותחים את המצלמה בטלפון וסורקים את הריבוע.</li>
+      <li>לוחצים על הקישור שמופיע, ובטלפון לוחצים "הפעל מצלמה" ומאשרים.</li>
+      <li>מעמידים את הטלפון מולכם, ומזיזים את האצבע מול המצלמה.</li>
+    </ol>
+    <p class="hint" style="margin:12px 0 0">הטלפון והמחשב צריכים להיות מחוברים לאותה רשת Wi-Fi. קוד החיבור: <span class="code" id="code">…</span></p>
+    <div class="link" id="link"></div>
+  </div>
+</section>
+
+<section class="card live" id="live" hidden>
+  <canvas id="hand" width="400" height="300" aria-label="היד כפי שהטלפון רואה אותה"></canvas>
+  <div>
+    <div class="state" id="state">—</div>
+    <div class="hint">☝️ אצבע מזיזה · 🤏 צביטה קצרה = קליק · 🤏 צביטה ארוכה = גרירה · ✌️ שתי אצבעות = גלילה · 🖐️ כף פתוחה הצידה = חץ · ✊ אגרוף = עצירה</div>
+    <div class="row" style="margin-top:8px"><button id="showQr">הצג שוב את הקוד</button></div>
+  </div>
+</section>
+
+<div class="grid">
+  <section class="card">
+    <h2>לחיצות</h2>
+    <p class="hint" style="margin-top:0">מזיזים את העיגול האדום על משבצת ועושים צביטה קצרה.</p>
+    <div class="play" id="play"></div>
+  </section>
+  <section class="card">
+    <h2>גלילה</h2>
+    <p class="hint" style="margin-top:0">מעמידים את העיגול על הרשימה ומזיזים שתי אצבעות למעלה ולמטה.</p>
+    <div class="scrollbox" id="scrollbox"></div>
+  </section>
+  <section class="card">
+    <h2>ציור (גרירה)</h2>
+    <p class="hint" style="margin-top:0">מחזיקים צביטה בתוך המסגרת ומזיזים את היד. <button id="clearPad" style="padding:2px 10px">נקה</button></p>
+    <canvas id="pad"></canvas>
+  </section>
+  <section class="card">
+    <h2>מצגת</h2>
+    <p class="hint" style="margin-top:0">כף יד פתוחה, תנועה מהירה ימינה או שמאלה.</p>
+    <div class="slide" id="slide">שקופית 1</div>
+  </section>
+</div>
+
+<script src="../lib/peerjs-1.5.4.min.js"></script>
+<script src="../lib/qrcode-generator-1.4.4.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const params = new URLSearchParams(location.search);
+// ?broker=host:port lets a test point both pages at a local PeerJS server.
+function peerOpts(){const b=params.get("broker");if(!b)return{debug:1};const[host,port]=b.split(":");
+  return{host,port:+port||9000,path:"/",secure:location.protocol==="https:",debug:1}}
+
+// ---------- playground ----------
+for(let i=1;i<=6;i++){const d=document.createElement("div");d.className="tile";d.textContent="משבצת "+i;
+  d.addEventListener("click",()=>{d.classList.add("hit");setTimeout(()=>d.classList.remove("hit"),350)});$("#play").appendChild(d)}
+for(let i=1;i<=50;i++){const p=document.createElement("div");p.textContent="שורה "+i+" ברשימה ארוכה";$("#scrollbox").appendChild(p)}
+const pad=$("#pad"), pctx=pad.getContext("2d");
+function sizePad(){const r=pad.getBoundingClientRect();pad.width=r.width*devicePixelRatio;pad.height=r.height*devicePixelRatio}
+sizePad();addEventListener("resize",sizePad);
+$("#clearPad").onclick=()=>pctx.clearRect(0,0,pad.width,pad.height);
+let slideN=1;const SLIDE_COLORS=["#0f8a6c","#2563eb","#9333ea","#c2410c","#be123c"];
+function slide(d){slideN=Math.max(1,slideN+d);$("#slide").textContent="שקופית "+slideN;$("#slide").style.background=SLIDE_COLORS[(slideN-1)%SLIDE_COLORS.length]}
+$("#fsBtn").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
+
+// ---------- status ----------
+function setPill(dot,txt,state,text){$(dot).className="dot "+state;$(txt).textContent=text}
+let flashTimer;function flash(t){const f=$("#flash");f.textContent=t;f.classList.add("on");clearTimeout(flashTimer);flashTimer=setTimeout(()=>f.classList.remove("on"),700)}
+
+// ---------- virtual cursor ----------
+const cur=$("#cursor");let vx=innerWidth/2,vy=innerHeight/2,isDown=false,lastPad=null,hoverEl=null;
+function showCursor(){cur.style.display=bridgeOn()?"none":"block";cur.style.left=vx+"px";cur.style.top=vy+"px";cur.classList.toggle("down",isDown);
+  const e=elAt();const tile=e&&e.closest&&e.closest(".tile");if(tile!==hoverEl){hoverEl&&hoverEl.classList.remove("hover");tile&&tile.classList.add("hover");hoverEl=tile}
+  if(isDown)drawOnPad()}
+function elAt(){return document.elementFromPoint(vx,vy)} // cursor has pointer-events:none
+function drawOnPad(){const r=pad.getBoundingClientRect();
+  if(vx<r.left||vx>r.right||vy<r.top||vy>r.bottom){lastPad=null;return}
+  const p={x:(vx-r.left)*devicePixelRatio,y:(vy-r.top)*devicePixelRatio};
+  if(lastPad){pctx.strokeStyle=getComputedStyle(document.body).getPropertyValue("--hot").trim()||"#ff4d6d";pctx.lineWidth=5*devicePixelRatio;pctx.lineCap="round";
+    pctx.beginPath();pctx.moveTo(lastPad.x,lastPad.y);pctx.lineTo(p.x,p.y);pctx.stroke()}
+  lastPad=p}
+
+// ---------- messages from the phone ----------
+function onMsg(m){
+  if(!m||typeof m!=="object")return;
+  if(m.t==="hand"){drawHand(m.p||[]);if(m.s)$("#state").textContent=m.s;return}
+  forward(m);
+  switch(m.t){
+    case "abs":vx=clamp(+m.x,0,1)*innerWidth;vy=clamp(+m.y,0,1)*innerHeight;showCursor();break;
+    case "rel":vx=clamp(vx+ +m.dx*innerWidth,0,innerWidth);vy=clamp(vy+ +m.dy*innerHeight,0,innerHeight);showCursor();break;
+    case "down":isDown=true;lastPad=null;showCursor();break;
+    case "up":isDown=false;lastPad=null;showCursor();break;
+    case "click":flash(m.b==="right"?"קליק ימני":"קליק");if(m.b!=="right"&&!bridgeOn()){const e=elAt();e&&e.click()}break;
+    case "scroll":if(!bridgeOn()){const e=elAt();const s=e&&e.closest&&e.closest(".scrollbox");(s||document.scrollingElement).scrollBy(0,-(+m.n)*40)}break;
+    case "key":flash({left:"⬅ חץ שמאלה",right:"חץ ימינה ➡"}[m.k]||"מקש "+m.k);if(m.k==="right")slide(1);if(m.k==="left")slide(-1);break;
+    case "zoom":flash(+m.n>0?"זום פנימה":"זום החוצה");break;
+  }
+}
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,isFinite(v)?v:a));
+
+// small skeleton preview of what the phone sees
+const hc=$("#hand"),hx=hc.getContext("2d");
+const BONES=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+function drawHand(hands){hx.clearRect(0,0,hc.width,hc.height);
+  if(!hands.length){hx.fillStyle="#93a6a1";hx.font="600 26px Heebo,sans-serif";hx.textAlign="center";hx.fillText("לא רואה יד",hc.width/2,hc.height/2);return}
+  for(const p of hands){const P=i=>[p[i*2]*hc.width,p[i*2+1]*hc.height];
+    hx.strokeStyle="#34d3a6";hx.lineWidth=4;for(const[a,b]of BONES){const[x1,y1]=P(a),[x2,y2]=P(b);hx.beginPath();hx.moveTo(x1,y1);hx.lineTo(x2,y2);hx.stroke()}
+    const[x,y]=P(8);hx.fillStyle="#ff4d6d";hx.beginPath();hx.arc(x,y,9,0,7);hx.fill()}}
+
+// ---------- optional: real mouse through bridge.py on this computer ----------
+let ws=null;const bridgeOn=()=>ws&&ws.readyState===1;
+function forward(m){if(bridgeOn())ws.send(JSON.stringify(m))}
+function tryBridge(){
+  if(ws)return;
+  try{ws=new WebSocket("ws://127.0.0.1:8765/ws")}catch{ws=null;return}
+  ws.onopen=()=>{setPill("#bridgeDot","#bridgeTxt","on","עכבר אמיתי: פעיל");showCursor()};
+  ws.onclose=()=>{ws=null;setPill("#bridgeDot","#bridgeTxt","","עכבר אמיתי: לא פעיל");cur.style.display=conn?"block":"none"};
+  ws.onerror=()=>{};
+}
+if(params.get("bridge")!=="0"){tryBridge();setInterval(tryBridge,5000)}
+
+// ---------- pairing over WebRTC (PeerJS free public broker) ----------
+const KEY="cc-pc-id";
+function newId(){const a="abcdefghjkmnpqrstuvwxyz23456789",r=crypto.getRandomValues(new Uint8Array(6));let s="";for(const b of r)s+=a[b%a.length];return s}
+let shortId;try{shortId=localStorage.getItem(KEY)}catch{}
+if(!shortId||!/^[a-z0-9]{6}$/.test(shortId))shortId=newId();
+let peer=null,conn=null,takenTries=0;
+
+function phoneUrl(id){return new URL("../phone/?id="+id+(params.get("broker")?"&broker="+encodeURIComponent(params.get("broker")):""),location.href).href}
+function showQR(id){
+  const url=phoneUrl(id);const q=qrcode(0,"M");q.addData(url);q.make();
+  $("#qr").innerHTML=q.createSvgTag({cellSize:6,margin:2,scalable:true});$("#qr").classList.remove("wait");
+  $("#code").textContent=id;$("#link").textContent=url;
+}
+function startPeer(){
+  setPill("#phoneDot","#phoneTxt","wait","מתחבר לשרת החיבור…");
+  peer=new Peer("ikcc-"+shortId,peerOpts());
+  peer.on("open",()=>{takenTries=0;try{localStorage.setItem(KEY,shortId)}catch{};showQR(shortId);
+    if(!conn)setPill("#phoneDot","#phoneTxt","wait","מחכה לטלפון")});
+  peer.on("connection",c=>{
+    if(conn&&conn!==c){try{conn.close()}catch{}}
+    conn=c;
+    c.on("open",()=>{setPill("#phoneDot","#phoneTxt","on","הטלפון מחובר");$("#pair").hidden=true;$("#live").hidden=false;drawHand([]);showCursor()});
+    c.on("data",onMsg);
+    c.on("close",()=>{if(conn!==c)return;conn=null;if(isDown)onMsg({t:"up"});
+      setPill("#phoneDot","#phoneTxt","wait","הטלפון התנתק, מחכה שיחזור");cur.style.display="none"});
+  });
+  peer.on("disconnected",()=>{if(!peer.destroyed)setTimeout(()=>{try{peer.reconnect()}catch{}},2000)});
+  peer.on("error",e=>{
+    if(e.type==="unavailable-id"){ // the old session of this page may still hold the id for a few seconds
+      peer.destroy();if(++takenTries>3){shortId=newId();takenTries=0}setTimeout(startPeer,2500);return}
+    if(["network","server-error","socket-error","socket-closed"].includes(e.type)){
+      setPill("#phoneDot","#phoneTxt","bad","אין חיבור לאינטרנט, מנסה שוב…");
+      setTimeout(()=>{if(peer.destroyed)startPeer();else if(peer.disconnected)try{peer.reconnect()}catch{}},4000)}
+  });
+}
+$("#showQr").onclick=()=>{$("#pair").hidden=false;$("#pair").scrollIntoView({behavior:"smooth"})};
+addEventListener("beforeunload",()=>{try{peer&&peer.destroy()}catch{}});
+startPeer();
+window.__pc={onMsg,get v(){return[vx,vy,isDown]},get connected(){return !!(conn&&conn.open)},get id(){return shortId}}; // for tests
+</script>
+</body>
+</html>

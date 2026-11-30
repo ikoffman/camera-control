@@ -1,6 +1,24 @@
 <!doctype html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>עכבר מצלמה</title>
-<meta http-equiv="refresh" content="0; url=experiments/02-browser-bridge/camera-mouse.html">
-</head><body><a href="experiments/02-browser-bridge/camera-mouse.html">פתח את עכבר המצלמה</a></body></html>
+<title>שליטה דרך מצלמה</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#eef2f1;--panel:#fff;--fg:#14201d;--muted:#5b6b67;--line:#d3dcda;--accent:#0f8a6c}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1513;--panel:#15211e;--fg:#e4eeeb;--muted:#93a6a1;--line:#2a3a36;--accent:#34d3a6;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.5 "Heebo",system-ui,sans-serif;padding:32px 16px}
+main{max-width:720px;margin:0 auto}
+h1{font-weight:800;font-size:28px;margin:0 0 6px}
+p{color:var(--muted);margin:0 0 20px}
+a.opt{display:block;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:12px;color:inherit;text-decoration:none}
+a.opt:hover,a.opt:focus-visible{border-color:var(--accent);outline:none}
+a.opt b{display:block;font-size:20px;color:var(--accent)}
+</style></head>
+<body><main>
+<h1>שליטה דרך מצלמה</h1>
+<p>מזיזים את העכבר עם היד מול מצלמה. בחרו איך:</p>
+<a class="opt" href="pc/"><b>המחשב בלי מצלמה: הטלפון יהיה המצלמה</b>פותחים את זה במחשב, סורקים בטלפון את הקוד שמופיע, וזהו.</a>
+<a class="opt" href="experiments/02-browser-bridge/camera-mouse.html"><b>המחשב עם מצלמה</b>היד מול המצלמה של המחשב עצמו (או מצלמה של DroidCam).</a>
+</main></body></html>
