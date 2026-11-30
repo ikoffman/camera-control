@@ -75,8 +75,13 @@ function Try-Snap {
     for ($i = 0; $el -and $i -lt 4; $i++) {
       $type = $el.Current.ControlType.ProgrammaticName -replace '^ControlType\.', ''
       $r = $el.Current.BoundingRectangle
-      if ($env:CAMERA_MOUSE_DEBUG) { Write-Host "snap: $type $r" }
-      if ($Clickable -contains $type -and $r.Width -gt 0 -and $r.Width -le 420 -and $r.Height -le 200) {
+      $AE = [System.Windows.Automation.AutomationElement]
+      $acts = [bool]$el.GetCurrentPropertyValue($AE::IsInvokePatternAvailableProperty) -or
+              [bool]$el.GetCurrentPropertyValue($AE::IsTogglePatternAvailableProperty) -or
+              [bool]$el.GetCurrentPropertyValue($AE::IsSelectionItemPatternAvailableProperty) -or
+              [bool]$el.GetCurrentPropertyValue($AE::IsExpandCollapsePatternAvailableProperty)
+      if ($env:CAMERA_MOUSE_DEBUG) { Write-Host "snap: $type $r clickable=$acts" }
+      if (($Clickable -contains $type -or $acts) -and $r.Width -gt 0 -and $r.Width -le 420 -and $r.Height -le 200) {
         $cx = [int]($r.X + $r.Width / 2); $cy = [int]($r.Y + $r.Height / 2)
         if ([math]::Abs($cx - $p.X) -le 140 -and [math]::Abs($cy - $p.Y) -le 90) {
           $script:snapRaw = @($p.X, $p.Y)
