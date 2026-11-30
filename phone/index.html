@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1513">
+<title>טלפון כעכבר · טלפון</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;800&display=swap">
+<style>
+/* Phone side: camera + hand tracking here, gestures go to the PC page over WebRTC. */
+:root{
+  --bg:#eef2f1; --panel:#ffffff; --fg:#14201d; --muted:#5b6b67; --line:#d3dcda;
+  --accent:#0f8a6c; --accent-2:#e2f3ee; --warn:#c2410c;
+  --font:"Heebo",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1513;--panel:#15211e;--fg:#e4eeeb;--muted:#93a6a1;--line:#2a3a36;--accent:#34d3a6;--accent-2:#16352d;--warn:#fb923c;color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 var(--font);padding:10px max(16px,env(safe-area-inset-left,0px)) 24px max(16px,env(safe-area-inset-right,0px))}
+h1{font:800 20px/1.2 var(--font);margin:0}
+.top{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--muted)}
+.dot.on{background:var(--accent)} .dot.bad{background:var(--warn)} .dot.wait{background:#d4a017}
+.stage{position:relative;width:100%;max-width:560px;margin:0 auto;aspect-ratio:3/4;background:#000;border-radius:14px;overflow:hidden}
+.stage video{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.stage .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;text-align:center;padding:24px;font-size:17px}
+.state{text-align:center;font-size:22px;font-weight:600;min-height:1.6em;margin:8px 0}
+button,select{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+button{cursor:pointer}
+button.primary{display:block;width:100%;max-width:560px;margin:10px auto;background:var(--accent);color:#fff;border-color:var(--accent);font-weight:800;font-size:20px;padding:14px}
+button.sel{background:var(--accent-2);border-color:var(--accent);font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.opts{max-width:560px;margin:0 auto;display:grid;gap:10px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{text-align:center;padding:10px 6px}
+.seg b{display:block}.seg span{font-size:12px;color:var(--muted)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+label{display:inline-flex;gap:6px;align-items:center;font-size:15px}
+input[type=range]{flex:1;min-width:120px}
+.hint{font-size:14px;color:var(--muted)}
+.ask{max-width:560px;margin:20px auto;text-align:center}
+.ask input{font:600 26px ui-monospace,monospace;letter-spacing:3px;text-align:center;width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--fg);direction:ltr}
+details summary{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>הטלפון כעכבר</h1>
+  <span class="pill"><span class="dot" id="pcDot"></span><span id="pcTxt">לא מחובר</span></span>
+</div>
+
+<div class="ask" id="ask" hidden>
+  <p>הקלידו את קוד החיבור שמופיע במסך המחשב:</p>
+  <input id="codeIn" maxlength="6" autocomplete="off" autocapitalize="off" inputmode="text" aria-label="קוד חיבור">
+  <button class="primary" id="codeBtn">התחבר</button>
+</div>
+
+<div id="main">
+  <div class="stage" id="stage">
+    <video id="video" playsinline muted></video>
+    <canvas id="overlay"></canvas>
+    <div class="msg" id="stageMsg">לחצו "הפעל מצלמה". הטלפון יבקש אישור להשתמש במצלמה.</div>
+  </div>
+  <div class="state" id="state">—</div>
+  <button class="primary" id="startBtn">הפעל מצלמה</button>
+
+  <div class="opts">
+    <div class="seg" id="modes">
+      <button data-mode="air" class="sel"><b>עכבר אוויר</b><span>האצבע מזיזה את הסמן כמו עכבר</span></button>
+      <button data-mode="screen"><b>הצבעה ישירה</b><span>כל המסגרת היא המסך</span></button>
+    </div>
+    <div class="row">
+      <select id="camSel" aria-label="בחירת מצלמה"><option value="user">מצלמה קדמית</option><option value="environment">מצלמה אחורית</option></select>
+      <label><input type="checkbox" id="pause"> השהה</label>
+    </div>
+    <details>
+      <summary>הגדרות</summary>
+      <div class="row" style="margin-top:8px"><label style="flex:1">מהירות <input type="range" id="speed" min="0.5" max="4" step="0.1" value="2"> <span id="speedV">2</span></label></div>
+      <div class="row"><label><input type="checkbox" id="mirror" checked> מראה</label><label><input type="checkbox" id="flipY"> הפוך למעלה/למטה</label></div>
+    </details>
+    <p class="hint">☝️ אצבע מזיזה · 🤏 צביטה קצרה = קליק · 🤏 צביטה ארוכה = גרירה · 🖖 אגודל+אמה = קליק ימני · ✌️ שתי אצבעות = גלילה · 🖐️ כף פתוחה מהר הצידה = חץ · ✊ אגרוף = עצירה</p>
+  </div>
+</div>
+
+<script src="../lib/peerjs-1.5.4.min.js"></script>
+<script type="module">
+const MP="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const $=s=>document.querySelector(s);
+const params=new URLSearchParams(location.search);
+const video=$("#video"),cv=$("#overlay"),ctx=cv.getContext("2d");
+let landmarker=null,running=false,mode="air";
+
+// ---------- connection to the PC page ----------
+function peerOpts(){const b=params.get("broker");if(!b)return{debug:1};const[host,port]=b.split(":");
+  return{host,port:+port||9000,path:"/",secure:location.protocol==="https:",debug:1}}
+function setPc(state,text){$("#pcDot").className="dot "+state;$("#pcTxt").textContent=text}
+let pcId=(params.get("id")||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+let peer=null,conn=null,retry=null;
+function send(m){if(conn&&conn.open)conn.send(m)}
+function connectPc(){
+  clearTimeout(retry);
+  if(!peer||peer.destroyed){peer=new Peer(peerOpts());
+    peer.on("open",connectPc);
+    peer.on("disconnected",()=>{if(!peer.destroyed)setTimeout(()=>{try{peer.reconnect()}catch{}},2000)});
+    peer.on("error",e=>{
+      if(e.type==="peer-unavailable")setPc("bad","לא מוצא את המחשב. ודאו שהדף פתוח שם");
+      else setPc("bad","בעיית חיבור, מנסה שוב…");
+      retry=setTimeout(connectPc,3000)});
+    setPc("wait","מתחבר…");return}
+  if(!peer.open){return}
+  setPc("wait","מתחבר למחשב…");
+  const c=peer.connect("ikcc-"+pcId,{reliable:true,serialization:"json"});
+  conn=c;
+  c.on("open",()=>{if(conn===c)setPc("on","מחובר למחשב")});
+  c.on("close",()=>{if(conn!==c)return;conn=null;setPc("bad","החיבור נותק, מתחבר שוב…");retry=setTimeout(connectPc,2000)});
+}
+function begin(){if(!/^[a-z0-9]{6}$/.test(pcId)){$("#ask").hidden=false;return}$("#ask").hidden=true;connectPc()}
+$("#codeBtn").onclick=()=>{pcId=$("#codeIn").value.toLowerCase().replace(/[^a-z0-9]/g,"");
+  if(pcId.length===6){history.replaceState(null,"","?id="+pcId+(params.get("broker")?"&broker="+params.get("broker"):""));begin()}};
+begin();
+
+// ---------- One Euro filter ----------
+class OneEuro{constructor(minCut=1.2,beta=0.02,dCut=1){this.minCut=minCut;this.beta=beta;this.dCut=dCut;this.x=null;this.dx=0;this.t=0}
+  a(c,dt){const r=2*Math.PI*c*dt;return r/(r+1)}
+  f(x,t){if(this.x===null){this.x=x;this.t=t;return x}const dt=Math.max((t-this.t)/1000,1e-3);this.t=t;
+    const dx=(x-this.x)/dt;this.dx+=this.a(this.dCut,dt)*(dx-this.dx);const c=this.minCut+this.beta*Math.abs(this.dx);
+    this.x+=this.a(c,dt)*(x-this.x);return this.x}
+  reset(){this.x=null;this.dx=0}}
+const fx=new OneEuro(),fy=new OneEuro();
+
+// ---------- actions (sent to the PC) ----------
+const speedEl=$("#speed");speedEl.oninput=()=>$("#speedV").textContent=speedEl.value;
+let isDown=false,flashTxt="",flashT=0;
+function flash(t){flashTxt=t;flashT=performance.now();navigator.vibrate?.(25)}
+const r4=v=>Math.round(v*1e4)/1e4;
+function pointAbs(nx,ny){send({t:"abs",x:r4(Math.min(1,Math.max(0,nx))),y:r4(Math.min(1,Math.max(0,ny)))})}
+function pointRel(dx,dy){const g=+speedEl.value;send({t:"rel",dx:r4(dx*g),dy:r4(dy*g)})}
+function down(){isDown=true;send({t:"down"})}
+function up(){isDown=false;send({t:"up"})}
+function click(b="left"){send({t:"click",b});flash(b==="left"?"קליק":"קליק ימני")}
+function scroll(n){send({t:"scroll",n:r4(n)})}
+function key(k){send({t:"key",k});flash(k==="right"?"חץ ימינה":k==="left"?"חץ שמאלה":"מקש "+k)}
+function zoom(d){send({t:"zoom",n:d});flash(d>0?"זום פנימה":"זום החוצה")}
+
+// ---------- camera ----------
+let wake=null;
+async function keepAwake(){try{wake=await navigator.wakeLock?.request("screen")}catch{}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&running)keepAwake()});
+async function start(){
+  $("#stageMsg").hidden=false;$("#stageMsg").textContent="טוען את זיהוי הידיים… (בפעם הראשונה זה לוקח כמה שניות)";
+  try{
+    if(!landmarker){
+      const {HandLandmarker,FilesetResolver}=await import(MP+"/vision_bundle.mjs");
+      const fs=await FilesetResolver.forVisionTasks(MP+"/wasm");
+      const opts={baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:"GPU"},runningMode:"VIDEO",numHands:2,minHandDetectionConfidence:.6,minTrackingConfidence:.5};
+      try{landmarker=await HandLandmarker.createFromOptions(fs,opts)}catch{opts.baseOptions.delegate="CPU";landmarker=await HandLandmarker.createFromOptions(fs,opts)}
+    }
+    if(video.srcObject)video.srcObject.getTracks().forEach(t=>t.stop());
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:$("#camSel").value,width:{ideal:640},height:{ideal:480}},audio:false});
+    video.srcObject=stream;await video.play();
+    if(video.videoWidth&&video.videoHeight)$("#stage").style.aspectRatio=video.videoWidth+"/"+video.videoHeight;
+    $("#stageMsg").hidden=true;$("#startBtn").textContent="הפעל מחדש";
+    keepAwake();
+    if(!running){running=true;requestAnimationFrame(loop)}
+  }catch(e){
+    $("#stageMsg").hidden=false;
+    $("#stageMsg").textContent=(e&&e.name==="NotAllowedError")
+      ?"הטלפון לא נתן גישה למצלמה. אשרו גישה למצלמה בהגדרות הדפדפן ולחצו שוב."
+      :"לא הצלחתי לפתוח את המצלמה: "+(e.message||e);
+  }
+}
+$("#startBtn").onclick=start;
+$("#camSel").onchange=()=>{$("#mirror").checked=$("#camSel").value==="user";if(video.srcObject)start()};
+document.querySelectorAll("#modes button").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;S.prev=null;
+  document.querySelectorAll("#modes button").forEach(x=>x.classList.toggle("sel",x===b))});
+
+// ---------- geometry ----------
+const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function norm(p){let x=p.x,y=p.y;if($("#mirror").checked)x=1-x;if($("#flipY").checked)y=1-y;return{x,y,z:p.z}}
+function fingers(L){const w=L[0];const ext=(tip,pip)=>D(L[tip],w)>D(L[pip],w)*1.12;
+  return{index:ext(8,6),middle:ext(12,10),ring:ext(16,14),pinky:ext(20,18)}}
+
+// ---------- gesture state machine (same rules as the laptop page) ----------
+const S={pinch:false,pinchT:0,dragging:false,rpinch:false,scrollY:null,swipe:[],swipeCool:0,zoomD:null,frozenUntil:0,prev:null};
+const PIN_ON=.28,PIN_OFF=.42;
+function reset(){S.prev=null;S.scrollY=null;S.zoomD=null;if(S.dragging){up();S.dragging=false}S.pinch=false;S.rpinch=false;fx.reset();fy.reset()}
+function handle(hands,t){
+  if($("#pause").checked){reset();return "⏸ מושהה"}
+  if(!hands.length){reset();return "לא רואה יד"}
+  if(hands.length===2){
+    const p=hands.map(L=>D(L[4],L[8])/D(L[0],L[9])<PIN_ON);
+    if(p[0]&&p[1]){const d=D(hands[0][8],hands[1][8]);if(S.zoomD!==null){const dd=d-S.zoomD;if(Math.abs(dd)>.04){zoom(dd>0?1:-1);S.zoomD=d}}else S.zoomD=d;return "🙌 זום"}
+    S.zoomD=null;
+  }
+  const L=hands[0],f=fingers(L),scale=D(L[0],L[9]);
+  const pr=D(L[4],L[8])/scale,rr=D(L[4],L[12])/scale;
+  const tip=norm(L[8]);
+  if(!f.index&&!f.middle&&!f.ring&&!f.pinky&&pr>PIN_OFF){S.prev=null;fx.reset();fy.reset();return "✊ עצירה"}
+  if(f.index&&f.middle&&f.ring&&f.pinky&&pr>.6){
+    const c=norm(L[9]);S.swipe.push({x:c.x,t});S.swipe=S.swipe.filter(s=>t-s.t<250);
+    if(S.swipe.length>3&&t>S.swipeCool){const dx=c.x-S.swipe[0].x;if(Math.abs(dx)>.18){key(dx>0?"right":"left");S.swipeCool=t+900;S.swipe=[]}}
+  }else S.swipe=[];
+  if(f.index&&f.middle&&!f.ring&&!f.pinky&&pr>PIN_OFF&&rr>PIN_OFF){
+    const y=(norm(L[8]).y+norm(L[12]).y)/2;
+    if(S.scrollY!==null){const dy=y-S.scrollY;if(Math.abs(dy)>.004)scroll(dy*-60)}S.scrollY=y;S.prev=null;return "✌️ גלילה"
+  }
+  S.scrollY=null;
+  if(rr<PIN_ON&&rr<pr*.7&&!S.pinch){if(!S.rpinch){S.rpinch=true;click("right")}}else if(rr>PIN_OFF)S.rpinch=false;
+  if(!S.pinch&&!S.rpinch&&pr<PIN_ON&&pr<rr){S.pinch=true;S.pinchT=t;S.frozenUntil=t+140}
+  else if(S.pinch&&pr>PIN_OFF){S.pinch=false;if(S.dragging){up();S.dragging=false}else if(t-S.pinchT<450)click("left")}
+  if(S.pinch&&!S.dragging&&t-S.pinchT>450){S.dragging=true;down()}
+  const k=norm(L[5]);const px=fx.f(tip.x*.6+k.x*.4,t),py=fy.f(tip.y*.6+k.y*.4,t);
+  if(t<S.frozenUntil)return "🤏 צביטה";
+  if(mode==="screen"){const m=.18;pointAbs((px-m)/(1-2*m),(py-m)/(1-2*m))}
+  else{if(S.prev){const dx=px-S.prev.x,dy=py-S.prev.y;if(Math.hypot(dx,dy)>.0015)pointRel(dx,dy)}S.prev={x:px,y:py}}
+  return S.dragging?"🤏 גרירה":S.pinch?"🤏 צביטה":"☝️ מצביע"
+}
+
+// ---------- drawing ----------
+const BONES=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+function draw(hands){
+  const W=cv.width=cv.clientWidth*devicePixelRatio,H=cv.height=cv.clientHeight*devicePixelRatio;
+  ctx.clearRect(0,0,W,H);
+  ctx.save();if($("#mirror").checked){ctx.translate(W,0);ctx.scale(-1,1)}if($("#flipY").checked){ctx.translate(0,H);ctx.scale(1,-1)}
+  if(video.readyState>=2)ctx.drawImage(video,0,0,W,H);ctx.restore();
+  const P=p=>{const n=norm(p);return[n.x*W,n.y*H]};
+  if(mode==="screen"){const m=.18;ctx.strokeStyle="rgba(255,255,255,.6)";ctx.setLineDash([10,8]);ctx.lineWidth=2*devicePixelRatio;ctx.strokeRect(m*W,m*H,(1-2*m)*W,(1-2*m)*H);ctx.setLineDash([])}
+  for(const L of hands){ctx.strokeStyle="rgba(52,211,166,.95)";ctx.lineWidth=3*devicePixelRatio;
+    for(const[a,b]of BONES){const[x1,y1]=P(L[a]),[x2,y2]=P(L[b]);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+    for(const i of[4,8,12]){const[x,y]=P(L[i]);ctx.fillStyle=i===8?"#ff4d6d":"#fff";ctx.beginPath();ctx.arc(x,y,(i===8?9:5)*devicePixelRatio,0,7);ctx.fill()}}
+  if(performance.now()-flashT<700){ctx.fillStyle="rgba(15,138,108,.92)";ctx.font=`800 ${26*devicePixelRatio}px Heebo,sans-serif`;ctx.textAlign="center";ctx.fillText(flashTxt,W/2,44*devicePixelRatio);ctx.textAlign="start"}
+}
+
+// ---------- preview for the PC (about 12 times a second) ----------
+let lastPrev=0,hadHand=true;
+function preview(hands,status,t){
+  if(t-lastPrev<80)return;lastPrev=t;
+  if(!hands.length&&!hadHand)return;hadHand=hands.length>0;
+  const p=hands.map(L=>{const a=[];for(const q of L){const n=norm(q);a.push(Math.round(n.x*1e3)/1e3,Math.round(n.y*1e3)/1e3)}return a});
+  send({t:"hand",p,s:status});
+}
+
+window.__ph={handle,preview,setMode:m=>{mode=m},get connected(){return !!(conn&&conn.open)}}; // for tests
+let lastVT=-1;
+function loop(){
+  const t=performance.now();
+  if(video.readyState>=2&&video.currentTime!==lastVT){
+    lastVT=video.currentTime;
+    const hands=landmarker.detectForVideo(video,t).landmarks||[];
+    const status=handle(hands,t);
+    $("#state").textContent=status+(isDown?" · לחוץ":"");
+    draw(hands);preview(hands,status,t);
+  }
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
