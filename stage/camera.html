@@ -3,36 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#05030c">
-<title>במה פסיכדלית · מצלמה</title>
+<meta name="theme-color" content="#000000">
+<title>במה · מצלמה</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@900&family=Heebo:wght@400;600;800&display=swap">
 <style>
 /* Phone side of the stage: sends the live camera picture to the big screen over WebRTC.
    Hand tracking runs on the big screen, so this page stays light. */
-:root{--bg:#05030c;--panel:rgba(255,255,255,.06);--fg:#f4f1ff;--muted:#b9b2d6;--line:rgba(255,255,255,.14);--a1:#38e8ff;--a2:#ff4fd8;--warn:#ff7a59;--font:"Heebo",system-ui,sans-serif;color-scheme:dark}
+:root{--bg:#000;--panel:rgba(255,255,255,.04);--fg:#f3e9d6;--muted:#a99f8f;--line:rgba(243,226,192,.16);--a1:#ff3b1f;--a2:#ff3b1f;--warn:#ff7a59;--font:"Heebo",system-ui,sans-serif;color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--fg);font:16px/1.5 var(--font);padding:10px max(16px,env(safe-area-inset-left,0px)) 24px max(16px,env(safe-area-inset-right,0px))}
-h1{font:800 20px/1.2 var(--font);margin:0}
+h1{font:900 24px/1.1 "Frank Ruhl Libre",serif;margin:0}
 .top{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:14px}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--muted)}
 .dot.on{background:#3df58f}.dot.bad{background:var(--warn)}.dot.wait{background:#ffd84a}
-.stage{position:relative;width:100%;max-width:640px;margin:0 auto;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.stage{position:relative;width:100%;max-width:640px;margin:0 auto;aspect-ratio:16/9;background:#000;border-radius:4px;overflow:hidden;border:1px solid var(--line)}
 .stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .stage video.mir{transform:scaleX(-1)}
 .stage .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:17px}
-button,select{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer}
+button,select{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:10px 14px;cursor:pointer}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--a1);outline-offset:2px}
 select option{background:#15102a}
-button.primary{display:block;width:100%;max-width:640px;margin:12px auto;background:linear-gradient(90deg,#7c3aed,#db2777);border:0;color:#fff;font-weight:800;font-size:20px;padding:14px}
+button.primary{display:block;width:100%;max-width:640px;margin:12px auto;background:#c8261a;border:0;color:#fff;font-weight:800;font-size:20px;padding:14px}
 .wrap{max-width:640px;margin:0 auto}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
 .remote{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:6px}
 .remote button{padding:10px 4px;font-size:14px}
-.remote button b{display:block;font-size:22px}
+.remote button b{display:block;font-size:20px;color:var(--a1)}
+.pill{border-radius:4px}
 .hint{font-size:14px;color:var(--muted)}
 .ask{max-width:560px;margin:20px auto;text-align:center}
 .ask input{font:600 26px ui-monospace,monospace;letter-spacing:3px;text-align:center;width:100%;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--fg);direction:ltr}
@@ -63,10 +64,14 @@ button.primary{display:block;width:100%;max-width:640px;margin:12px auto;backgro
   <div id="remoteBox" hidden>
     <p class="hint" style="margin:10px 0 0">שלט רחוק למסך הגדול:</p>
     <div class="remote">
-      <button data-c="prev"><b>⏮️</b>אפקט קודם</button>
-      <button data-c="next"><b>⏭️</b>אפקט הבא</button>
-      <button data-c="snap"><b>📷</b>צילום</button>
-      <button data-c="rec"><b>⏺</b>הקלטה</button>
+      <button data-c="prev"><b>‹</b>אפקט קודם</button>
+      <button data-c="next"><b>›</b>אפקט הבא</button>
+      <button data-c="snap"><b>◉</b>צילום</button>
+      <button data-c="rec"><b>●</b>הקלטה</button>
+      <button data-c="style"><b>◐</b>סגנון</button>
+      <button data-c="aura"><b>✧</b>הילה</button>
+      <button data-c="pin"><b>⌜⌟</b>להשאיר מסגרת</button>
+      <button data-c="boom"><b>✶</b>לנפץ מסגרות</button>
     </div>
   </div>
 </div>
